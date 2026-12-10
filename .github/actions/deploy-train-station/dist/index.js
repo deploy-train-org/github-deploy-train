@@ -32481,8 +32481,10 @@ function getIDToken(aud) {
 // EXPORTS
 __nccwpck_require__.d(__webpack_exports__, {
   JK: () => (/* binding */ createMergedBranch),
+  D2: () => (/* binding */ enableAutoMerge),
   oh: () => (/* binding */ listOpenPullRequests),
-  Hw: () => (/* binding */ openPullRequest)
+  Hw: () => (/* binding */ openPullRequest),
+  tA: () => (/* binding */ removeLabel)
 });
 
 // EXTERNAL MODULE: external "fs"
@@ -37530,6 +37532,7 @@ const query = `
         ) {
             nodes {
                 ... on PullRequest {
+                    id
                     number
                     title
                     url
@@ -37543,6 +37546,7 @@ const query = `
 
 function toPullRequest(node) {
     return {
+        id: node.id,
         number: node.number,
         title: node.title,
         url: node.url,
@@ -37637,6 +37641,41 @@ const enableAutoMergeMutation = `
     }
 `;
 
+async function enableAutoMerge({
+    token,
+    pullRequestId,
+}) {
+    const octokit = getOctokit(token);
+
+    await octokit.graphql(
+        enableAutoMergeMutation,
+        {
+            pullRequestId,
+        },
+    );
+}
+
+async function removeLabel({
+    token,
+    label,
+    pullRequests,
+}) {
+    const {
+        owner,
+        repo,
+    } = github_context.repo;
+    const octokit = getOctokit(token);
+
+    for (const pullRequest of pullRequests) {
+        await octokit.rest.issues.removeLabel({
+            owner,
+            repo,
+            issue_number: pullRequest.number,
+            name: label,
+        });
+    }
+}
+
 async function openPullRequest({
     token,
     head,
@@ -37661,12 +37700,10 @@ async function openPullRequest({
         body,
     });
 
-    await octokit.graphql(
-        enableAutoMergeMutation,
-        {
-            pullRequestId: pullRequest.node_id,
-        },
-    );
+    await enableAutoMerge({
+        token,
+        pullRequestId: pullRequest.node_id,
+    });
 
     return pullRequest.html_url;
 }
@@ -37781,6 +37818,29 @@ async function run() {
         return;
     }
 
+    if (pullRequests.length === 1) {
+        const [pullRequest] = pullRequests;
+
+        await (0,_github_mjs__WEBPACK_IMPORTED_MODULE_1__/* .enableAutoMerge */ .D2)({
+            token,
+            pullRequestId: pullRequest.id,
+        });
+
+        await (0,_github_mjs__WEBPACK_IMPORTED_MODULE_1__/* .removeLabel */ .tA)({
+            token,
+            label,
+            pullRequests,
+        });
+
+        _actions_core__WEBPACK_IMPORTED_MODULE_0__/* .info */ .pq(`Auto merge enabled on #${pullRequest.number}, no train needed`);
+        _actions_core__WEBPACK_IMPORTED_MODULE_0__/* .setOutput */ .uH(
+            'pull-request-url',
+            pullRequest.url,
+        );
+
+        return;
+    }
+
     const name = await (0,_github_mjs__WEBPACK_IMPORTED_MODULE_1__/* .createMergedBranch */ .JK)({
         token,
         pullRequests,
@@ -37796,6 +37856,12 @@ async function run() {
         token,
         head: name,
         base: target,
+        pullRequests,
+    });
+
+    await (0,_github_mjs__WEBPACK_IMPORTED_MODULE_1__/* .removeLabel */ .tA)({
+        token,
+        label,
         pullRequests,
     });
 

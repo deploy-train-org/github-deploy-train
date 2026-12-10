@@ -25,9 +25,9 @@ outputs:
   pull-requests:
     description: JSON with number, title, branch, sha and URL of each eligible PR
   branch:
-    description: Name of the branch created with all PRs merged, named after their numbers in ascending order
+    description: Name of the train branch, named after the PR numbers in ascending order, not set when a single PR is eligible
   pull-request-url:
-    description: URL of the PR, with auto merge enabled, from the created branch to the target branch
+    description: URL of the PR with auto merge enabled, the train PR or the only eligible PR itself
 
 runs:
   using: node20

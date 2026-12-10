@@ -11,6 +11,7 @@ const query = `
         ) {
             nodes {
                 ... on PullRequest {
+                    id
                     number
                     title
                     url
@@ -24,6 +25,7 @@ const query = `
 
 function toPullRequest(node) {
     return {
+        id: node.id,
         number: node.number,
         title: node.title,
         url: node.url,
@@ -118,6 +120,41 @@ const enableAutoMergeMutation = `
     }
 `;
 
+export async function enableAutoMerge({
+    token,
+    pullRequestId,
+}) {
+    const octokit = github.getOctokit(token);
+
+    await octokit.graphql(
+        enableAutoMergeMutation,
+        {
+            pullRequestId,
+        },
+    );
+}
+
+export async function removeLabel({
+    token,
+    label,
+    pullRequests,
+}) {
+    const {
+        owner,
+        repo,
+    } = github.context.repo;
+    const octokit = github.getOctokit(token);
+
+    for (const pullRequest of pullRequests) {
+        await octokit.rest.issues.removeLabel({
+            owner,
+            repo,
+            issue_number: pullRequest.number,
+            name: label,
+        });
+    }
+}
+
 export async function openPullRequest({
     token,
     head,
@@ -142,12 +179,10 @@ export async function openPullRequest({
         body,
     });
 
-    await octokit.graphql(
-        enableAutoMergeMutation,
-        {
-            pullRequestId: pullRequest.node_id,
-        },
-    );
+    await enableAutoMerge({
+        token,
+        pullRequestId: pullRequest.node_id,
+    });
 
     return pullRequest.html_url;
 }

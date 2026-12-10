@@ -1,8 +1,10 @@
 import * as core from '@actions/core';
 import {
     createMergedBranch,
+    enableAutoMerge,
     listOpenPullRequests,
     openPullRequest,
+    removeLabel,
 } from './github.mjs';
 
 const pollIntervalMilliseconds = 30 * 1000;
@@ -103,6 +105,29 @@ async function run() {
         return;
     }
 
+    if (pullRequests.length === 1) {
+        const [pullRequest] = pullRequests;
+
+        await enableAutoMerge({
+            token,
+            pullRequestId: pullRequest.id,
+        });
+
+        await removeLabel({
+            token,
+            label,
+            pullRequests,
+        });
+
+        core.info(`Auto merge enabled on #${pullRequest.number}, no train needed`);
+        core.setOutput(
+            'pull-request-url',
+            pullRequest.url,
+        );
+
+        return;
+    }
+
     const name = await createMergedBranch({
         token,
         pullRequests,
@@ -118,6 +143,12 @@ async function run() {
         token,
         head: name,
         base: target,
+        pullRequests,
+    });
+
+    await removeLabel({
+        token,
+        label,
         pullRequests,
     });
 
