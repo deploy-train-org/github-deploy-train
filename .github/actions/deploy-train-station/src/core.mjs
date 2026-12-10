@@ -1,49 +1,128 @@
-import * as core from '@actions/core';
+import {
+    createMergedBranch,
+    enableAutoMerge,
+    listOpenPullRequests,
+    openPullRequest,
+    removeLabel,
+} from './github.mjs';
 
-function getRequiredInput(name) {
-    return core.getInput(
-        name,
-        {
-            required: true,
-        },
-    );
+const pollIntervalMilliseconds = 30 * 1000;
+
+function sleep(milliseconds) {
+    return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
-export function readInputs() {
-    return {
-        token: getRequiredInput('token'),
-        label: getRequiredInput('label'),
-        target: getRequiredInput('target-branch'),
-        maxPullRequests: Number(getRequiredInput('max-pull-requests')),
-        maxWaitMinutes: Number(getRequiredInput('max-wait-minutes')),
-    };
+async function waitForPullRequests({
+    token,
+    label,
+    maxPullRequests,
+    deadline,
+    log,
+}) {
+    const pullRequests = (await listOpenPullRequests({
+        token,
+        label,
+    }))
+        .sort((first, second) => first.number - second.number)
+        .slice(0, maxPullRequests);
+
+    if (pullRequests.length >= maxPullRequests || Date.now() >= deadline) {
+        return pullRequests;
+    }
+
+    log(`${pullRequests.length} of ${maxPullRequests} PRs, waiting`);
+
+    await sleep(pollIntervalMilliseconds);
+
+    return waitForPullRequests({
+        token,
+        label,
+        maxPullRequests,
+        deadline,
+        log,
+    });
 }
 
-export function info(message) {
-    core.info(message);
-}
+export async function departTrain({
+    token,
+    label,
+    target,
+    maxPullRequests,
+    maxWaitMinutes,
+    log,
+}) {
+    const pullRequests = await waitForPullRequests({
+        token,
+        label,
+        maxPullRequests,
+        deadline: Date.now() + maxWaitMinutes * 60 * 1000,
+        log,
+    });
 
-export function setPullRequests(pullRequests) {
-    core.setOutput(
-        'pull-requests',
-        JSON.stringify(pullRequests),
-    );
-}
-
-export function setBranch(branch) {
-    core.setOutput(
-        'branch',
+    for (const {
+        number,
+        title,
         branch,
-    );
-}
-
-export function setPullRequestUrl(url) {
-    core.setOutput(
-        'pull-request-url',
         url,
-    );
-}
+    } of pullRequests) {
+        log(`#${number} ${title} (${branch}) ${url}`);
+    }
 
-export function fail(error) {
-    core.setFailed(error.message);
+    if (pullRequests.length === 0) {
+        log('No eligible PRs');
+
+        return {
+            pullRequests,
+        };
+    }
+
+    if (pullRequests.length === 1) {
+        const [pullRequest] = pullRequests;
+
+        await enableAutoMerge({
+            token,
+            pullRequestId: pullRequest.id,
+        });
+
+        await removeLabel({
+            token,
+            label,
+            pullRequests,
+        });
+
+        log(`Auto merge enabled on #${pullRequest.number}, no train needed`);
+
+        return {
+            pullRequests,
+            pullRequestUrl: pullRequest.url,
+        };
+    }
+
+    const branch = await createMergedBranch({
+        token,
+        pullRequests,
+    });
+
+    log(`Branch ${branch} created with ${pullRequests.length} PRs`);
+
+    const pullRequestUrl = await openPullRequest({
+        token,
+        head: branch,
+        base: target,
+        pullRequests,
+    });
+
+    await removeLabel({
+        token,
+        label,
+        pullRequests,
+    });
+
+    log(`PR opened with auto merge: ${pullRequestUrl}`);
+
+    return {
+        pullRequests,
+        branch,
+        pullRequestUrl,
+    };
 }

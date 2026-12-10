@@ -1,134 +1,51 @@
-import {
-    fail,
-    info,
-    readInputs,
-    setBranch,
-    setPullRequests,
-    setPullRequestUrl,
-} from './core.mjs';
-import {
-    createMergedBranch,
-    enableAutoMerge,
-    listOpenPullRequests,
-    openPullRequest,
-    removeLabel,
-} from './github.mjs';
+import * as actions from '@actions/core';
+import { departTrain } from './core.mjs';
 
-const pollIntervalMilliseconds = 30 * 1000;
-
-function sleep(milliseconds) {
-    return new Promise((resolve) => setTimeout(resolve, milliseconds));
-}
-
-async function waitForPullRequests({
-    token,
-    label,
-    maxPullRequests,
-    deadline,
-}) {
-    const pullRequests = (await listOpenPullRequests({
-        token,
-        label,
-    }))
-        .sort((first, second) => first.number - second.number)
-        .slice(0, maxPullRequests);
-
-    if (pullRequests.length >= maxPullRequests || Date.now() >= deadline) {
-        return pullRequests;
-    }
-
-    info(`${pullRequests.length} of ${maxPullRequests} PRs, waiting`);
-
-    await sleep(pollIntervalMilliseconds);
-
-    return waitForPullRequests({
-        token,
-        label,
-        maxPullRequests,
-        deadline,
-    });
+function getRequiredInput(name) {
+    return actions.getInput(
+        name,
+        {
+            required: true,
+        },
+    );
 }
 
 async function run() {
     const {
-        token,
-        label,
-        target,
-        maxPullRequests,
-        maxWaitMinutes,
-    } = readInputs();
-
-    const pullRequests = await waitForPullRequests({
-        token,
-        label,
-        maxPullRequests,
-        deadline: Date.now() + maxWaitMinutes * 60 * 1000,
-    });
-
-    for (const {
-        number,
-        title,
+        pullRequests,
         branch,
-        url,
-    } of pullRequests) {
-        info(`#${number} ${title} (${branch}) ${url}`);
-    }
-
-    setPullRequests(pullRequests);
-
-    if (pullRequests.length === 0) {
-        info('No eligible PRs');
-
-        return;
-    }
-
-    if (pullRequests.length === 1) {
-        const [pullRequest] = pullRequests;
-
-        await enableAutoMerge({
-            token,
-            pullRequestId: pullRequest.id,
-        });
-
-        await removeLabel({
-            token,
-            label,
-            pullRequests,
-        });
-
-        info(`Auto merge enabled on #${pullRequest.number}, no train needed`);
-        setPullRequestUrl(pullRequest.url);
-
-        return;
-    }
-
-    const name = await createMergedBranch({
-        token,
-        pullRequests,
+        pullRequestUrl,
+    } = await departTrain({
+        token: getRequiredInput('token'),
+        label: getRequiredInput('label'),
+        target: getRequiredInput('target-branch'),
+        maxPullRequests: Number(getRequiredInput('max-pull-requests')),
+        maxWaitMinutes: Number(getRequiredInput('max-wait-minutes')),
+        log: actions.info,
     });
 
-    info(`Branch ${name} created with ${pullRequests.length} PRs`);
-    setBranch(name);
+    actions.setOutput(
+        'pull-requests',
+        JSON.stringify(pullRequests),
+    );
 
-    const url = await openPullRequest({
-        token,
-        head: name,
-        base: target,
-        pullRequests,
-    });
+    if (branch) {
+        actions.setOutput(
+            'branch',
+            branch,
+        );
+    }
 
-    await removeLabel({
-        token,
-        label,
-        pullRequests,
-    });
-
-    info(`PR opened with auto merge: ${url}`);
-    setPullRequestUrl(url);
+    if (pullRequestUrl) {
+        actions.setOutput(
+            'pull-request-url',
+            pullRequestUrl,
+        );
+    }
 }
 
 try {
     await run();
 } catch (error) {
-    fail(error);
+    actions.setFailed(error.message);
 }

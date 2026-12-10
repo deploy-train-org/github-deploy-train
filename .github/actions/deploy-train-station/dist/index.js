@@ -29512,19 +29512,19 @@ module.exports = __WEBPACK_EXTERNAL_createRequire(import.meta.url)("util");
 
 /***/ }),
 
-/***/ 8422:
+/***/ 6257:
 /***/ ((__unused_webpack___webpack_module__, __webpack_exports__, __nccwpck_require__) => {
 
 
 // EXPORTS
 __nccwpck_require__.d(__webpack_exports__, {
-  fJ: () => (/* binding */ fail),
-  pq: () => (/* binding */ core_info),
-  Ko: () => (/* binding */ readInputs),
-  xh: () => (/* binding */ setBranch),
-  sS: () => (/* binding */ setPullRequestUrl),
-  oe: () => (/* binding */ setPullRequests)
+  V4: () => (/* binding */ getInput),
+  pq: () => (/* binding */ info),
+  C1: () => (/* binding */ setFailed),
+  uH: () => (/* binding */ setOutput)
 });
+
+// UNUSED EXPORTS: ExitCode, addPath, debug, endGroup, error, exportVariable, getBooleanInput, getIDToken, getMultilineInput, getState, group, isDebug, markdownSummary, notice, platform, saveState, setCommandEcho, setSecret, startGroup, summary, toPlatformPath, toPosixPath, toWin32Path, warning
 
 // EXTERNAL MODULE: external "os"
 var external_os_ = __nccwpck_require__(857);
@@ -32471,71 +32471,16 @@ function getIDToken(aud) {
  */
 
 //# sourceMappingURL=core.js.map
-;// CONCATENATED MODULE: ./src/core.mjs
-
-
-function getRequiredInput(name) {
-    return getInput(
-        name,
-        {
-            required: true,
-        },
-    );
-}
-
-function readInputs() {
-    return {
-        token: getRequiredInput('token'),
-        label: getRequiredInput('label'),
-        target: getRequiredInput('target-branch'),
-        maxPullRequests: Number(getRequiredInput('max-pull-requests')),
-        maxWaitMinutes: Number(getRequiredInput('max-wait-minutes')),
-    };
-}
-
-function core_info(message) {
-    info(message);
-}
-
-function setPullRequests(pullRequests) {
-    setOutput(
-        'pull-requests',
-        JSON.stringify(pullRequests),
-    );
-}
-
-function setBranch(branch) {
-    setOutput(
-        'branch',
-        branch,
-    );
-}
-
-function setPullRequestUrl(url) {
-    setOutput(
-        'pull-request-url',
-        url,
-    );
-}
-
-function fail(error) {
-    setFailed(error.message);
-}
-
 
 /***/ }),
 
-/***/ 489:
+/***/ 3744:
 /***/ ((__unused_webpack___webpack_module__, __webpack_exports__, __nccwpck_require__) => {
 
 
 // EXPORTS
 __nccwpck_require__.d(__webpack_exports__, {
-  JK: () => (/* binding */ createMergedBranch),
-  D2: () => (/* binding */ enableAutoMerge),
-  oh: () => (/* binding */ listOpenPullRequests),
-  Hw: () => (/* binding */ openPullRequest),
-  tA: () => (/* binding */ removeLabel)
+  $: () => (/* binding */ departTrain)
 });
 
 // EXTERNAL MODULE: external "fs"
@@ -37759,16 +37704,7 @@ async function openPullRequest({
     return pullRequest.html_url;
 }
 
-
-/***/ }),
-
-/***/ 9722:
-/***/ ((__webpack_module__, __unused_webpack___webpack_exports__, __nccwpck_require__) => {
-
-__nccwpck_require__.a(__webpack_module__, async (__webpack_handle_async_dependencies__, __webpack_async_result__) => { try {
-/* harmony import */ var _core_mjs__WEBPACK_IMPORTED_MODULE_0__ = __nccwpck_require__(8422);
-/* harmony import */ var _github_mjs__WEBPACK_IMPORTED_MODULE_1__ = __nccwpck_require__(489);
-
+;// CONCATENATED MODULE: ./src/core.mjs
 
 
 const pollIntervalMilliseconds = 30 * 1000;
@@ -37782,8 +37718,9 @@ async function waitForPullRequests({
     label,
     maxPullRequests,
     deadline,
+    log,
 }) {
-    const pullRequests = (await (0,_github_mjs__WEBPACK_IMPORTED_MODULE_1__/* .listOpenPullRequests */ .oh)({
+    const pullRequests = (await listOpenPullRequests({
         token,
         label,
     }))
@@ -37794,7 +37731,7 @@ async function waitForPullRequests({
         return pullRequests;
     }
 
-    (0,_core_mjs__WEBPACK_IMPORTED_MODULE_0__/* .info */ .pq)(`${pullRequests.length} of ${maxPullRequests} PRs, waiting`);
+    log(`${pullRequests.length} of ${maxPullRequests} PRs, waiting`);
 
     await sleep(pollIntervalMilliseconds);
 
@@ -37803,23 +37740,24 @@ async function waitForPullRequests({
         label,
         maxPullRequests,
         deadline,
+        log,
     });
 }
 
-async function run() {
-    const {
-        token,
-        label,
-        target,
-        maxPullRequests,
-        maxWaitMinutes,
-    } = (0,_core_mjs__WEBPACK_IMPORTED_MODULE_0__/* .readInputs */ .Ko)();
-
+async function departTrain({
+    token,
+    label,
+    target,
+    maxPullRequests,
+    maxWaitMinutes,
+    log,
+}) {
     const pullRequests = await waitForPullRequests({
         token,
         label,
         maxPullRequests,
         deadline: Date.now() + maxWaitMinutes * 60 * 1000,
+        log,
     });
 
     for (const {
@@ -37828,66 +37766,127 @@ async function run() {
         branch,
         url,
     } of pullRequests) {
-        (0,_core_mjs__WEBPACK_IMPORTED_MODULE_0__/* .info */ .pq)(`#${number} ${title} (${branch}) ${url}`);
+        log(`#${number} ${title} (${branch}) ${url}`);
     }
 
-    (0,_core_mjs__WEBPACK_IMPORTED_MODULE_0__/* .setPullRequests */ .oe)(pullRequests);
-
     if (pullRequests.length === 0) {
-        (0,_core_mjs__WEBPACK_IMPORTED_MODULE_0__/* .info */ .pq)('No eligible PRs');
+        log('No eligible PRs');
 
-        return;
+        return {
+            pullRequests,
+        };
     }
 
     if (pullRequests.length === 1) {
         const [pullRequest] = pullRequests;
 
-        await (0,_github_mjs__WEBPACK_IMPORTED_MODULE_1__/* .enableAutoMerge */ .D2)({
+        await enableAutoMerge({
             token,
             pullRequestId: pullRequest.id,
         });
 
-        await (0,_github_mjs__WEBPACK_IMPORTED_MODULE_1__/* .removeLabel */ .tA)({
+        await removeLabel({
             token,
             label,
             pullRequests,
         });
 
-        (0,_core_mjs__WEBPACK_IMPORTED_MODULE_0__/* .info */ .pq)(`Auto merge enabled on #${pullRequest.number}, no train needed`);
-        (0,_core_mjs__WEBPACK_IMPORTED_MODULE_0__/* .setPullRequestUrl */ .sS)(pullRequest.url);
+        log(`Auto merge enabled on #${pullRequest.number}, no train needed`);
 
-        return;
+        return {
+            pullRequests,
+            pullRequestUrl: pullRequest.url,
+        };
     }
 
-    const name = await (0,_github_mjs__WEBPACK_IMPORTED_MODULE_1__/* .createMergedBranch */ .JK)({
+    const branch = await createMergedBranch({
         token,
         pullRequests,
     });
 
-    (0,_core_mjs__WEBPACK_IMPORTED_MODULE_0__/* .info */ .pq)(`Branch ${name} created with ${pullRequests.length} PRs`);
-    (0,_core_mjs__WEBPACK_IMPORTED_MODULE_0__/* .setBranch */ .xh)(name);
+    log(`Branch ${branch} created with ${pullRequests.length} PRs`);
 
-    const url = await (0,_github_mjs__WEBPACK_IMPORTED_MODULE_1__/* .openPullRequest */ .Hw)({
+    const pullRequestUrl = await openPullRequest({
         token,
-        head: name,
+        head: branch,
         base: target,
         pullRequests,
     });
 
-    await (0,_github_mjs__WEBPACK_IMPORTED_MODULE_1__/* .removeLabel */ .tA)({
+    await removeLabel({
         token,
         label,
         pullRequests,
     });
 
-    (0,_core_mjs__WEBPACK_IMPORTED_MODULE_0__/* .info */ .pq)(`PR opened with auto merge: ${url}`);
-    (0,_core_mjs__WEBPACK_IMPORTED_MODULE_0__/* .setPullRequestUrl */ .sS)(url);
+    log(`PR opened with auto merge: ${pullRequestUrl}`);
+
+    return {
+        pullRequests,
+        branch,
+        pullRequestUrl,
+    };
+}
+
+
+/***/ }),
+
+/***/ 9722:
+/***/ ((__webpack_module__, __unused_webpack___webpack_exports__, __nccwpck_require__) => {
+
+__nccwpck_require__.a(__webpack_module__, async (__webpack_handle_async_dependencies__, __webpack_async_result__) => { try {
+/* harmony import */ var _actions_core__WEBPACK_IMPORTED_MODULE_0__ = __nccwpck_require__(6257);
+/* harmony import */ var _core_mjs__WEBPACK_IMPORTED_MODULE_1__ = __nccwpck_require__(3744);
+
+
+
+function getRequiredInput(name) {
+    return _actions_core__WEBPACK_IMPORTED_MODULE_0__/* .getInput */ .V4(
+        name,
+        {
+            required: true,
+        },
+    );
+}
+
+async function run() {
+    const {
+        pullRequests,
+        branch,
+        pullRequestUrl,
+    } = await (0,_core_mjs__WEBPACK_IMPORTED_MODULE_1__/* .departTrain */ .$)({
+        token: getRequiredInput('token'),
+        label: getRequiredInput('label'),
+        target: getRequiredInput('target-branch'),
+        maxPullRequests: Number(getRequiredInput('max-pull-requests')),
+        maxWaitMinutes: Number(getRequiredInput('max-wait-minutes')),
+        log: _actions_core__WEBPACK_IMPORTED_MODULE_0__/* .info */ .pq,
+    });
+
+    _actions_core__WEBPACK_IMPORTED_MODULE_0__/* .setOutput */ .uH(
+        'pull-requests',
+        JSON.stringify(pullRequests),
+    );
+
+    if (branch) {
+        _actions_core__WEBPACK_IMPORTED_MODULE_0__/* .setOutput */ .uH(
+            'branch',
+            branch,
+        );
+    }
+
+    if (pullRequestUrl) {
+        _actions_core__WEBPACK_IMPORTED_MODULE_0__/* .setOutput */ .uH(
+            'pull-request-url',
+            pullRequestUrl,
+        );
+    }
 }
 
 try {
     await run();
 } catch (error) {
-    (0,_core_mjs__WEBPACK_IMPORTED_MODULE_0__/* .fail */ .fJ)(error);
+    _actions_core__WEBPACK_IMPORTED_MODULE_0__/* .setFailed */ .C1(error.message);
 }
 
 __webpack_async_result__();
