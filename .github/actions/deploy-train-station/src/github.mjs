@@ -1,39 +1,5 @@
 import * as github from '@actions/github';
 
-const query = `
-    query(
-        $search: String!
-    ) {
-        search(
-            query: $search
-            type: ISSUE
-            first: 100
-        ) {
-            nodes {
-                ... on PullRequest {
-                    id
-                    number
-                    title
-                    url
-                    headRefName
-                    headRefOid
-                }
-            }
-        }
-    }
-`;
-
-function toPullRequest(node) {
-    return {
-        id: node.id,
-        number: node.number,
-        title: node.title,
-        url: node.url,
-        branch: node.headRefName,
-        sha: node.headRefOid,
-    };
-}
-
 export async function listOpenPullRequests({
     token,
     label,
@@ -43,7 +9,7 @@ export async function listOpenPullRequests({
         repo,
     } = github.context.repo;
     const octokit = github.getOctokit(token);
-    
+
     const search = [
         `repo:${owner}/${repo}`,
         'is:pr',
@@ -104,21 +70,6 @@ export async function createMergedBranch({
 
     return name;
 }
-
-const enableAutoMergeMutation = `
-    mutation(
-        $pullRequestId: ID!
-    ) {
-        enablePullRequestAutoMerge(
-            input: {
-                pullRequestId: $pullRequestId
-                mergeMethod: MERGE
-            }
-        ) {
-            clientMutationId
-        }
-    }
-`;
 
 export async function enableAutoMerge({
     token,
@@ -186,3 +137,52 @@ export async function openPullRequest({
 
     return pullRequest.html_url;
 }
+
+const query = `
+    query(
+        $search: String!
+    ) {
+        search(
+            query: $search
+            type: ISSUE
+            first: 100
+        ) {
+            nodes {
+                ... on PullRequest {
+                    id
+                    number
+                    title
+                    url
+                    headRefName
+                    headRefOid
+                }
+            }
+        }
+    }
+`;
+
+function toPullRequest(node) {
+    return {
+        id: node.id,
+        number: node.number,
+        title: node.title,
+        url: node.url,
+        branch: node.headRefName,
+        sha: node.headRefOid,
+    };
+}
+
+const enableAutoMergeMutation = `
+    mutation(
+        $pullRequestId: ID!
+    ) {
+        enablePullRequestAutoMerge(
+            input: {
+                pullRequestId: $pullRequestId
+                mergeMethod: MERGE
+            }
+        ) {
+            clientMutationId
+        }
+    }
+`;

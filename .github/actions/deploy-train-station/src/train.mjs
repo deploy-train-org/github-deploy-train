@@ -6,43 +6,6 @@ import {
     removeLabel,
 } from './github.mjs';
 
-const pollIntervalMilliseconds = 30 * 1000;
-
-function sleep(milliseconds) {
-    return new Promise((resolve) => setTimeout(resolve, milliseconds));
-}
-
-async function waitForPullRequests({
-    token,
-    label,
-    maxPullRequests,
-    deadline,
-    log,
-}) {
-    const pullRequests = (await listOpenPullRequests({
-        token,
-        label,
-    }))
-        .sort((first, second) => first.number - second.number)
-        .slice(0, maxPullRequests);
-
-    if (pullRequests.length >= maxPullRequests || Date.now() >= deadline) {
-        return pullRequests;
-    }
-
-    log(`${pullRequests.length} of ${maxPullRequests} PRs, waiting`);
-
-    await sleep(pollIntervalMilliseconds);
-
-    return waitForPullRequests({
-        token,
-        label,
-        maxPullRequests,
-        deadline,
-        log,
-    });
-}
-
 export async function prepareTrainDeparture({
     token,
     label,
@@ -125,4 +88,41 @@ export async function prepareTrainDeparture({
         branch,
         pullRequestUrl,
     };
+}
+
+const pollIntervalMilliseconds = 30 * 1000;
+
+function sleep(milliseconds) {
+    return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+async function waitForPullRequests({
+    token,
+    label,
+    maxPullRequests,
+    deadline,
+    log,
+}) {
+    const pullRequests = (await listOpenPullRequests({
+        token,
+        label,
+    }))
+        .sort((first, second) => first.number - second.number)
+        .slice(0, maxPullRequests);
+
+    if (pullRequests.length >= maxPullRequests || Date.now() >= deadline) {
+        return pullRequests;
+    }
+
+    log(`${pullRequests.length} of ${maxPullRequests} PRs, waiting`);
+
+    await sleep(pollIntervalMilliseconds);
+
+    return waitForPullRequests({
+        token,
+        label,
+        maxPullRequests,
+        deadline,
+        log,
+    });
 }

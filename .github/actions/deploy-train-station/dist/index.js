@@ -37580,40 +37580,6 @@ function getOctokit(token, options, ...additionalPlugins) {
 ;// CONCATENATED MODULE: ./src/github.mjs
 
 
-const query = `
-    query(
-        $search: String!
-    ) {
-        search(
-            query: $search
-            type: ISSUE
-            first: 100
-        ) {
-            nodes {
-                ... on PullRequest {
-                    id
-                    number
-                    title
-                    url
-                    headRefName
-                    headRefOid
-                }
-            }
-        }
-    }
-`;
-
-function toPullRequest(node) {
-    return {
-        id: node.id,
-        number: node.number,
-        title: node.title,
-        url: node.url,
-        branch: node.headRefName,
-        sha: node.headRefOid,
-    };
-}
-
 async function listOpenPullRequests({
     token,
     label,
@@ -37623,7 +37589,7 @@ async function listOpenPullRequests({
         repo,
     } = github_context.repo;
     const octokit = getOctokit(token);
-    
+
     const search = [
         `repo:${owner}/${repo}`,
         'is:pr',
@@ -37684,21 +37650,6 @@ async function createMergedBranch({
 
     return name;
 }
-
-const enableAutoMergeMutation = `
-    mutation(
-        $pullRequestId: ID!
-    ) {
-        enablePullRequestAutoMerge(
-            input: {
-                pullRequestId: $pullRequestId
-                mergeMethod: MERGE
-            }
-        ) {
-            clientMutationId
-        }
-    }
-`;
 
 async function enableAutoMerge({
     token,
@@ -37767,45 +37718,57 @@ async function openPullRequest({
     return pullRequest.html_url;
 }
 
+const query = `
+    query(
+        $search: String!
+    ) {
+        search(
+            query: $search
+            type: ISSUE
+            first: 100
+        ) {
+            nodes {
+                ... on PullRequest {
+                    id
+                    number
+                    title
+                    url
+                    headRefName
+                    headRefOid
+                }
+            }
+        }
+    }
+`;
+
+function toPullRequest(node) {
+    return {
+        id: node.id,
+        number: node.number,
+        title: node.title,
+        url: node.url,
+        branch: node.headRefName,
+        sha: node.headRefOid,
+    };
+}
+
+const enableAutoMergeMutation = `
+    mutation(
+        $pullRequestId: ID!
+    ) {
+        enablePullRequestAutoMerge(
+            input: {
+                pullRequestId: $pullRequestId
+                mergeMethod: MERGE
+            }
+        ) {
+            clientMutationId
+        }
+    }
+`;
+
 ;// CONCATENATED MODULE: ./src/train.mjs
 
-
-const pollIntervalMilliseconds = 30 * 1000;
-
-function sleep(milliseconds) {
-    return new Promise((resolve) => setTimeout(resolve, milliseconds));
-}
-
-async function waitForPullRequests({
-    token,
-    label,
-    maxPullRequests,
-    deadline,
-    log,
-}) {
-    const pullRequests = (await listOpenPullRequests({
-        token,
-        label,
-    }))
-        .sort((first, second) => first.number - second.number)
-        .slice(0, maxPullRequests);
-
-    if (pullRequests.length >= maxPullRequests || Date.now() >= deadline) {
-        return pullRequests;
-    }
-
-    log(`${pullRequests.length} of ${maxPullRequests} PRs, waiting`);
-
-    await sleep(pollIntervalMilliseconds);
-
-    return waitForPullRequests({
-        token,
-        label,
-        maxPullRequests,
-        deadline,
-        log,
-    });
-}
 
 async function prepareTrainDeparture({
     token,
@@ -37889,6 +37852,43 @@ async function prepareTrainDeparture({
         branch,
         pullRequestUrl,
     };
+}
+
+const pollIntervalMilliseconds = 30 * 1000;
+
+function sleep(milliseconds) {
+    return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+async function waitForPullRequests({
+    token,
+    label,
+    maxPullRequests,
+    deadline,
+    log,
+}) {
+    const pullRequests = (await listOpenPullRequests({
+        token,
+        label,
+    }))
+        .sort((first, second) => first.number - second.number)
+        .slice(0, maxPullRequests);
+
+    if (pullRequests.length >= maxPullRequests || Date.now() >= deadline) {
+        return pullRequests;
+    }
+
+    log(`${pullRequests.length} of ${maxPullRequests} PRs, waiting`);
+
+    await sleep(pollIntervalMilliseconds);
+
+    return waitForPullRequests({
+        token,
+        label,
+        maxPullRequests,
+        deadline,
+        log,
+    });
 }
 
 
