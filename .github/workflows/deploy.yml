@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: deploy
+  group: deploy-train-station
   cancel-in-progress: false
   queue: max
 

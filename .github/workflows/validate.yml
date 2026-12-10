@@ -6,7 +6,7 @@ on:
       - main
 
 concurrency:
-  group: validate
+  group: deploy-train-station
   cancel-in-progress: false
   queue: max
 
