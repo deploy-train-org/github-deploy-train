@@ -18,7 +18,7 @@ export async function prepareTrainDeparture({
         token,
         label,
         maxPullRequests,
-        deadline: Date.now() + maxWaitMinutes * 60 * 1000,
+        maxWaitMinutes,
         log,
     });
 
@@ -100,7 +100,8 @@ async function waitForPullRequests({
     token,
     label,
     maxPullRequests,
-    deadline,
+    maxWaitMinutes,
+    startedAt = Date.now(),
     log,
 }) {
     const pullRequests = (await listOpenPullRequests({
@@ -110,7 +111,7 @@ async function waitForPullRequests({
         .sort((first, second) => first.number - second.number)
         .slice(0, maxPullRequests);
 
-    if (pullRequests.length >= maxPullRequests || Date.now() >= deadline) {
+    if (pullRequests.length >= maxPullRequests || Date.now() - startedAt >= maxWaitMinutes * 60 * 1000) {
         return pullRequests;
     }
 
@@ -122,7 +123,8 @@ async function waitForPullRequests({
         token,
         label,
         maxPullRequests,
-        deadline,
+        maxWaitMinutes,
+        startedAt,
         log,
     });
 }
