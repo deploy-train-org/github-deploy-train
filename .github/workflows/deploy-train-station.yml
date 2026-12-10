@@ -26,3 +26,5 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           target-branch: main
+          max-pull-requests: 3
+          max-wait-minutes: 2
