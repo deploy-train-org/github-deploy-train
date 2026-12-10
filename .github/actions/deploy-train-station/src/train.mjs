@@ -14,7 +14,10 @@ export async function prepareTrainDeparture({
     maxWaitMinutes,
     log,
 }) {
-    const pullRequests = await waitForPullRequests({
+    const {
+        pullRequests,
+        reason,
+    } = await waitForPullRequests({
         token,
         label,
         maxPullRequests,
@@ -38,6 +41,8 @@ export async function prepareTrainDeparture({
             pullRequests,
         };
     }
+
+    log(`Departing, ${reason}`);
 
     if (pullRequests.length === 1) {
         const [pullRequest] = pullRequests;
@@ -112,8 +117,25 @@ async function waitForPullRequests({
         .sort((first, second) => first.number - second.number)
         .slice(0, maxPullRequests);
 
-    if (pullRequests.length >= maxPullRequests || Date.now() - startedAt >= maxWaitMinutes * 60 * 1000) {
-        return pullRequests;
+    if (pullRequests.length === 0) {
+        return {
+            pullRequests,
+            reason: 'no eligible PRs',
+        };
+    }
+
+    if (pullRequests.length >= maxPullRequests) {
+        return {
+            pullRequests,
+            reason: `max-pull-requests (${maxPullRequests}) reached`,
+        };
+    }
+
+    if (Date.now() - startedAt >= maxWaitMinutes * 60 * 1000) {
+        return {
+            pullRequests,
+            reason: `max-wait-minutes (${maxWaitMinutes}) elapsed`,
+        };
     }
 
     log(`${pullRequests.length} of ${maxPullRequests} PRs, waiting`);
