@@ -1,4 +1,11 @@
-import * as core from '@actions/core';
+import {
+    fail,
+    info,
+    readInputs,
+    setBranch,
+    setPullRequests,
+    setPullRequestUrl,
+} from './core.mjs';
 import {
     createMergedBranch,
     enableAutoMerge,
@@ -30,7 +37,7 @@ async function waitForPullRequests({
         return pullRequests;
     }
 
-    core.info(`${pullRequests.length} of ${maxPullRequests} PRs, waiting`);
+    info(`${pullRequests.length} of ${maxPullRequests} PRs, waiting`);
 
     await sleep(pollIntervalMilliseconds);
 
@@ -43,40 +50,13 @@ async function waitForPullRequests({
 }
 
 async function run() {
-    const token = core.getInput(
-        'token',
-        {
-            required: true,
-        },
-    );
-
-    const label = core.getInput(
-        'label',
-        {
-            required: true,
-        },
-    );
-
-    const target = core.getInput(
-        'target-branch',
-        {
-            required: true,
-        },
-    );
-
-    const maxPullRequests = Number(core.getInput(
-        'max-pull-requests',
-        {
-            required: true,
-        },
-    ));
-
-    const maxWaitMinutes = Number(core.getInput(
-        'max-wait-minutes',
-        {
-            required: true,
-        },
-    ));
+    const {
+        token,
+        label,
+        target,
+        maxPullRequests,
+        maxWaitMinutes,
+    } = readInputs();
 
     const pullRequests = await waitForPullRequests({
         token,
@@ -91,16 +71,13 @@ async function run() {
         branch,
         url,
     } of pullRequests) {
-        core.info(`#${number} ${title} (${branch}) ${url}`);
+        info(`#${number} ${title} (${branch}) ${url}`);
     }
 
-    core.setOutput(
-        'pull-requests',
-        JSON.stringify(pullRequests),
-    );
+    setPullRequests(pullRequests);
 
     if (pullRequests.length === 0) {
-        core.info('No eligible PRs');
+        info('No eligible PRs');
 
         return;
     }
@@ -119,11 +96,8 @@ async function run() {
             pullRequests,
         });
 
-        core.info(`Auto merge enabled on #${pullRequest.number}, no train needed`);
-        core.setOutput(
-            'pull-request-url',
-            pullRequest.url,
-        );
+        info(`Auto merge enabled on #${pullRequest.number}, no train needed`);
+        setPullRequestUrl(pullRequest.url);
 
         return;
     }
@@ -133,11 +107,8 @@ async function run() {
         pullRequests,
     });
 
-    core.info(`Branch ${name} created with ${pullRequests.length} PRs`);
-    core.setOutput(
-        'branch',
-        name,
-    );
+    info(`Branch ${name} created with ${pullRequests.length} PRs`);
+    setBranch(name);
 
     const url = await openPullRequest({
         token,
@@ -152,15 +123,12 @@ async function run() {
         pullRequests,
     });
 
-    core.info(`PR opened with auto merge: ${url}`);
-    core.setOutput(
-        'pull-request-url',
-        url,
-    );
+    info(`PR opened with auto merge: ${url}`);
+    setPullRequestUrl(url);
 }
 
 try {
     await run();
 } catch (error) {
-    core.setFailed(error.message);
+    fail(error);
 }
