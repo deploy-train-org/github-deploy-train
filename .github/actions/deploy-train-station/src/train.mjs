@@ -1,6 +1,6 @@
 import {
     createMergedBranch,
-    enableAutoMerge,
+    mergePullRequest,
     listOpenPullRequests,
     openPullRequest,
     removeLabel,
@@ -42,9 +42,10 @@ export async function prepareTrainDeparture({
     if (pullRequests.length === 1) {
         const [pullRequest] = pullRequests;
 
-        await enableAutoMerge({
+        const outcome = await mergePullRequest({
             token,
             pullRequestId: pullRequest.id,
+            number: pullRequest.number,
         });
 
         await removeLabel({
@@ -53,7 +54,7 @@ export async function prepareTrainDeparture({
             pullRequests,
         });
 
-        log(`Auto merge enabled on #${pullRequest.number}, no train needed`);
+        log(`#${pullRequest.number} ${outcome}, no train needed`);
 
         return {
             pullRequests,
@@ -81,7 +82,7 @@ export async function prepareTrainDeparture({
         pullRequests,
     });
 
-    log(`PR opened with auto merge: ${pullRequestUrl}`);
+    log(`PR opened: ${pullRequestUrl}`);
 
     return {
         pullRequests,
