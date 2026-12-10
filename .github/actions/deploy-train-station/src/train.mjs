@@ -43,7 +43,7 @@ async function waitForPullRequests({
     });
 }
 
-export async function runTrain({
+export async function prepareTrainDeparture({
     token,
     label,
     target,

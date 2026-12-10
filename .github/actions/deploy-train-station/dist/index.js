@@ -32497,7 +32497,7 @@ async function run() {
         pullRequests,
         branch,
         pullRequestUrl,
-    } = await (0,_train_mjs__WEBPACK_IMPORTED_MODULE_1__/* .runTrain */ .M)({
+    } = await (0,_train_mjs__WEBPACK_IMPORTED_MODULE_1__/* .prepareTrainDeparture */ .w)({
         token: getRequiredInput('token'),
         label: getRequiredInput('label'),
         target: getRequiredInput('target-branch'),
@@ -32543,7 +32543,7 @@ __webpack_async_result__();
 
 // EXPORTS
 __nccwpck_require__.d(__webpack_exports__, {
-  M: () => (/* binding */ runTrain)
+  w: () => (/* binding */ prepareTrainDeparture)
 });
 
 // EXTERNAL MODULE: external "fs"
@@ -37807,7 +37807,7 @@ async function waitForPullRequests({
     });
 }
 
-async function runTrain({
+async function prepareTrainDeparture({
     token,
     label,
     target,
