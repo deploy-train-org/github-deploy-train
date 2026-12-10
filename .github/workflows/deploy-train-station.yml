@@ -1,0 +1,31 @@
+name: deploy-train-station
+
+on:
+  push:
+    branches:
+      - main
+  pull_request_target:
+    types:
+      - labeled
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-train-station
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name != 'pull_request_target' || github.event.label.name == 'Ready To Deploy Train'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Deploy train station
+        uses: ./.github/actions/deploy-train-station
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          target-branch: main

@@ -1,0 +1,30 @@
+name: deploy-train-station
+description: Lists open, approved PRs outside the merge queue that have the deploy train label
+
+inputs:
+  token:
+    description: Token with read access to pull requests and write access to contents and pull requests
+    required: true
+  label:
+    description: Label that marks a PR as ready for the deploy train
+    required: false
+    default: Ready To Deploy Train
+  target-branch:
+    description: Target branch of the PR opened from the deploy train branch
+    required: true
+  merge-method:
+    description: Auto merge method of the opened PR (MERGE, SQUASH or REBASE)
+    required: false
+    default: MERGE
+
+outputs:
+  pull-requests:
+    description: JSON with number, title, branch, sha and URL of each eligible PR
+  branch:
+    description: Name of the branch created with all PRs merged
+  pull-request-url:
+    description: URL of the PR, with auto merge enabled, from the created branch to the target branch
+
+runs:
+  using: node20
+  main: dist/index.js

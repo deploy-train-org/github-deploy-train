@@ -1,0 +1,31 @@
+name: deploy
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Simulate build
+        run: |
+          echo "Building ${{ github.sha }}"
+          sleep 5
+
+      - name: Simulate deploy
+        run: |
+          echo "Deploying ${{ github.sha }}"
+          sleep 10
+          echo "Deploy finished"
