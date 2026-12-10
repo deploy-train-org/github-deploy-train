@@ -12,6 +12,14 @@ inputs:
   target-branch:
     description: Target branch of the PR opened from the deploy train branch
     required: true
+  max-pull-requests:
+    description: Maximum number of PRs on the train, the train departs as soon as it is reached
+    required: false
+    default: '100'
+  max-wait-minutes:
+    description: Maximum minutes to wait for more PRs before the train departs with the ones found
+    required: false
+    default: '0'
 
 outputs:
   pull-requests:

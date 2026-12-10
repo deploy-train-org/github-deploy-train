@@ -37683,6 +37683,41 @@ __nccwpck_require__.a(__webpack_module__, async (__webpack_handle_async_dependen
 
 
 
+const pollIntervalMilliseconds = 30 * 1000;
+
+function sleep(milliseconds) {
+    return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+async function waitForPullRequests({
+    token,
+    label,
+    maxPullRequests,
+    deadline,
+}) {
+    const pullRequests = (await (0,_github_mjs__WEBPACK_IMPORTED_MODULE_1__/* .listOpenPullRequests */ .oh)({
+        token,
+        label,
+    }))
+        .sort((first, second) => first.number - second.number)
+        .slice(0, maxPullRequests);
+
+    if (pullRequests.length >= maxPullRequests || Date.now() >= deadline) {
+        return pullRequests;
+    }
+
+    _actions_core__WEBPACK_IMPORTED_MODULE_0__/* .info */ .pq(`${pullRequests.length} of ${maxPullRequests} PRs, waiting`);
+
+    await sleep(pollIntervalMilliseconds);
+
+    return waitForPullRequests({
+        token,
+        label,
+        maxPullRequests,
+        deadline,
+    });
+}
+
 async function run() {
     const token = _actions_core__WEBPACK_IMPORTED_MODULE_0__/* .getInput */ .V4(
         'token',
@@ -37705,9 +37740,25 @@ async function run() {
         },
     );
 
-    const pullRequests = await (0,_github_mjs__WEBPACK_IMPORTED_MODULE_1__/* .listOpenPullRequests */ .oh)({
+    const maxPullRequests = Number(_actions_core__WEBPACK_IMPORTED_MODULE_0__/* .getInput */ .V4(
+        'max-pull-requests',
+        {
+            required: true,
+        },
+    ));
+
+    const maxWaitMinutes = Number(_actions_core__WEBPACK_IMPORTED_MODULE_0__/* .getInput */ .V4(
+        'max-wait-minutes',
+        {
+            required: true,
+        },
+    ));
+
+    const pullRequests = await waitForPullRequests({
         token,
         label,
+        maxPullRequests,
+        deadline: Date.now() + maxWaitMinutes * 60 * 1000,
     });
 
     for (const {

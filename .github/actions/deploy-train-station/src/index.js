@@ -5,6 +5,41 @@ import {
     openPullRequest,
 } from './github.mjs';
 
+const pollIntervalMilliseconds = 30 * 1000;
+
+function sleep(milliseconds) {
+    return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+async function waitForPullRequests({
+    token,
+    label,
+    maxPullRequests,
+    deadline,
+}) {
+    const pullRequests = (await listOpenPullRequests({
+        token,
+        label,
+    }))
+        .sort((first, second) => first.number - second.number)
+        .slice(0, maxPullRequests);
+
+    if (pullRequests.length >= maxPullRequests || Date.now() >= deadline) {
+        return pullRequests;
+    }
+
+    core.info(`${pullRequests.length} of ${maxPullRequests} PRs, waiting`);
+
+    await sleep(pollIntervalMilliseconds);
+
+    return waitForPullRequests({
+        token,
+        label,
+        maxPullRequests,
+        deadline,
+    });
+}
+
 async function run() {
     const token = core.getInput(
         'token',
@@ -27,9 +62,25 @@ async function run() {
         },
     );
 
-    const pullRequests = await listOpenPullRequests({
+    const maxPullRequests = Number(core.getInput(
+        'max-pull-requests',
+        {
+            required: true,
+        },
+    ));
+
+    const maxWaitMinutes = Number(core.getInput(
+        'max-wait-minutes',
+        {
+            required: true,
+        },
+    ));
+
+    const pullRequests = await waitForPullRequests({
         token,
         label,
+        maxPullRequests,
+        deadline: Date.now() + maxWaitMinutes * 60 * 1000,
     });
 
     for (const {
