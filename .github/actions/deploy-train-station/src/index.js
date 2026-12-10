@@ -1,5 +1,5 @@
 import * as core from '@actions/core';
-import { departTrain } from './train.mjs';
+import { runTrain } from './train.mjs';
 
 function getRequiredInput(name) {
     return core.getInput(
@@ -15,7 +15,7 @@ async function run() {
         pullRequests,
         branch,
         pullRequestUrl,
-    } = await departTrain({
+    } = await runTrain({
         token: getRequiredInput('token'),
         label: getRequiredInput('label'),
         target: getRequiredInput('target-branch'),
