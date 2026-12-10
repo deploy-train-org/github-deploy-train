@@ -1,8 +1,8 @@
-import * as actions from '@actions/core';
-import { departTrain } from './core.mjs';
+import * as core from '@actions/core';
+import { departTrain } from './train.mjs';
 
 function getRequiredInput(name) {
-    return actions.getInput(
+    return core.getInput(
         name,
         {
             required: true,
@@ -21,23 +21,23 @@ async function run() {
         target: getRequiredInput('target-branch'),
         maxPullRequests: Number(getRequiredInput('max-pull-requests')),
         maxWaitMinutes: Number(getRequiredInput('max-wait-minutes')),
-        log: actions.info,
+        log: core.info,
     });
 
-    actions.setOutput(
+    core.setOutput(
         'pull-requests',
         JSON.stringify(pullRequests),
     );
 
     if (branch) {
-        actions.setOutput(
+        core.setOutput(
             'branch',
             branch,
         );
     }
 
     if (pullRequestUrl) {
-        actions.setOutput(
+        core.setOutput(
             'pull-request-url',
             pullRequestUrl,
         );
@@ -47,5 +47,5 @@ async function run() {
 try {
     await run();
 } catch (error) {
-    actions.setFailed(error.message);
+    core.setFailed(error.message);
 }

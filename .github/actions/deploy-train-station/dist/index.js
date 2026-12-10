@@ -32474,7 +32474,70 @@ function getIDToken(aud) {
 
 /***/ }),
 
-/***/ 3744:
+/***/ 9722:
+/***/ ((__webpack_module__, __unused_webpack___webpack_exports__, __nccwpck_require__) => {
+
+__nccwpck_require__.a(__webpack_module__, async (__webpack_handle_async_dependencies__, __webpack_async_result__) => { try {
+/* harmony import */ var _actions_core__WEBPACK_IMPORTED_MODULE_0__ = __nccwpck_require__(6257);
+/* harmony import */ var _train_mjs__WEBPACK_IMPORTED_MODULE_1__ = __nccwpck_require__(3989);
+
+
+
+function getRequiredInput(name) {
+    return _actions_core__WEBPACK_IMPORTED_MODULE_0__/* .getInput */ .V4(
+        name,
+        {
+            required: true,
+        },
+    );
+}
+
+async function run() {
+    const {
+        pullRequests,
+        branch,
+        pullRequestUrl,
+    } = await (0,_train_mjs__WEBPACK_IMPORTED_MODULE_1__/* .departTrain */ .$)({
+        token: getRequiredInput('token'),
+        label: getRequiredInput('label'),
+        target: getRequiredInput('target-branch'),
+        maxPullRequests: Number(getRequiredInput('max-pull-requests')),
+        maxWaitMinutes: Number(getRequiredInput('max-wait-minutes')),
+        log: _actions_core__WEBPACK_IMPORTED_MODULE_0__/* .info */ .pq,
+    });
+
+    _actions_core__WEBPACK_IMPORTED_MODULE_0__/* .setOutput */ .uH(
+        'pull-requests',
+        JSON.stringify(pullRequests),
+    );
+
+    if (branch) {
+        _actions_core__WEBPACK_IMPORTED_MODULE_0__/* .setOutput */ .uH(
+            'branch',
+            branch,
+        );
+    }
+
+    if (pullRequestUrl) {
+        _actions_core__WEBPACK_IMPORTED_MODULE_0__/* .setOutput */ .uH(
+            'pull-request-url',
+            pullRequestUrl,
+        );
+    }
+}
+
+try {
+    await run();
+} catch (error) {
+    _actions_core__WEBPACK_IMPORTED_MODULE_0__/* .setFailed */ .C1(error.message);
+}
+
+__webpack_async_result__();
+} catch(e) { __webpack_async_result__(e); } }, 1);
+
+/***/ }),
+
+/***/ 3989:
 /***/ ((__unused_webpack___webpack_module__, __webpack_exports__, __nccwpck_require__) => {
 
 
@@ -37704,7 +37767,7 @@ async function openPullRequest({
     return pullRequest.html_url;
 }
 
-;// CONCATENATED MODULE: ./src/core.mjs
+;// CONCATENATED MODULE: ./src/train.mjs
 
 
 const pollIntervalMilliseconds = 30 * 1000;
@@ -37828,69 +37891,6 @@ async function departTrain({
     };
 }
 
-
-/***/ }),
-
-/***/ 9722:
-/***/ ((__webpack_module__, __unused_webpack___webpack_exports__, __nccwpck_require__) => {
-
-__nccwpck_require__.a(__webpack_module__, async (__webpack_handle_async_dependencies__, __webpack_async_result__) => { try {
-/* harmony import */ var _actions_core__WEBPACK_IMPORTED_MODULE_0__ = __nccwpck_require__(6257);
-/* harmony import */ var _core_mjs__WEBPACK_IMPORTED_MODULE_1__ = __nccwpck_require__(3744);
-
-
-
-function getRequiredInput(name) {
-    return _actions_core__WEBPACK_IMPORTED_MODULE_0__/* .getInput */ .V4(
-        name,
-        {
-            required: true,
-        },
-    );
-}
-
-async function run() {
-    const {
-        pullRequests,
-        branch,
-        pullRequestUrl,
-    } = await (0,_core_mjs__WEBPACK_IMPORTED_MODULE_1__/* .departTrain */ .$)({
-        token: getRequiredInput('token'),
-        label: getRequiredInput('label'),
-        target: getRequiredInput('target-branch'),
-        maxPullRequests: Number(getRequiredInput('max-pull-requests')),
-        maxWaitMinutes: Number(getRequiredInput('max-wait-minutes')),
-        log: _actions_core__WEBPACK_IMPORTED_MODULE_0__/* .info */ .pq,
-    });
-
-    _actions_core__WEBPACK_IMPORTED_MODULE_0__/* .setOutput */ .uH(
-        'pull-requests',
-        JSON.stringify(pullRequests),
-    );
-
-    if (branch) {
-        _actions_core__WEBPACK_IMPORTED_MODULE_0__/* .setOutput */ .uH(
-            'branch',
-            branch,
-        );
-    }
-
-    if (pullRequestUrl) {
-        _actions_core__WEBPACK_IMPORTED_MODULE_0__/* .setOutput */ .uH(
-            'pull-request-url',
-            pullRequestUrl,
-        );
-    }
-}
-
-try {
-    await run();
-} catch (error) {
-    _actions_core__WEBPACK_IMPORTED_MODULE_0__/* .setFailed */ .C1(error.message);
-}
-
-__webpack_async_result__();
-} catch(e) { __webpack_async_result__(e); } }, 1);
 
 /***/ })
 
