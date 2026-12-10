@@ -70,12 +70,11 @@ export async function createMergedBranch({
         owner,
         repo,
     } = github.context.repo;
-    const {
-        runId,
-        payload,
-    } = github.context;
-    const base = payload.repository.default_branch;
-    const name = `deploy-train/${runId}-${process.env.GITHUB_RUN_ATTEMPT}`;
+    const base = github.context.payload.repository.default_branch;
+    const numbers = pullRequests
+        .map((pullRequest) => pullRequest.number)
+        .sort((first, second) => first - second);
+    const name = `deploy-train/${numbers.join('-')}`;
     const octokit = github.getOctokit(token);
 
     const { data: baseRef } = await octokit.rest.git.getRef({
@@ -107,12 +106,11 @@ export async function createMergedBranch({
 const enableAutoMergeMutation = `
     mutation(
         $pullRequestId: ID!
-        $mergeMethod: PullRequestMergeMethod!
     ) {
         enablePullRequestAutoMerge(
             input: {
                 pullRequestId: $pullRequestId
-                mergeMethod: $mergeMethod
+                mergeMethod: MERGE
             }
         ) {
             clientMutationId
@@ -124,7 +122,6 @@ export async function openPullRequest({
     token,
     head,
     base,
-    mergeMethod,
     pullRequests,
 }) {
     const {
@@ -149,7 +146,6 @@ export async function openPullRequest({
         enableAutoMergeMutation,
         {
             pullRequestId: pullRequest.node_id,
-            mergeMethod,
         },
     );
 

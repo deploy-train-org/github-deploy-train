@@ -12,16 +12,12 @@ inputs:
   target-branch:
     description: Target branch of the PR opened from the deploy train branch
     required: true
-  merge-method:
-    description: Auto merge method of the opened PR (MERGE, SQUASH or REBASE)
-    required: false
-    default: MERGE
 
 outputs:
   pull-requests:
     description: JSON with number, title, branch, sha and URL of each eligible PR
   branch:
-    description: Name of the branch created with all PRs merged
+    description: Name of the branch created with all PRs merged, named after their numbers in ascending order
   pull-request-url:
     description: URL of the PR, with auto merge enabled, from the created branch to the target branch
 

@@ -27,13 +27,6 @@ async function run() {
         },
     );
 
-    const mergeMethod = core.getInput(
-        'merge-method',
-        {
-            required: true,
-        },
-    );
-
     const pullRequests = await listOpenPullRequests({
         token,
         label,
@@ -74,7 +67,6 @@ async function run() {
         token,
         head: name,
         base: target,
-        mergeMethod,
         pullRequests,
     });
 
