@@ -27,22 +27,29 @@ export async function listOpenPullRequests({
         },
     );
 
-    return page.nodes.map(toPullRequest);
+    const numbersOnTrains = await listNumbersOnOpenTrains({
+        octokit,
+    });
+
+    return page.nodes
+        .map(toPullRequest)
+        .filter((pullRequest) => !pullRequest.hasAutoMerge)
+        .filter((pullRequest) => !numbersOnTrains.includes(pullRequest.number));
 }
 
 export async function createMergedBranch({
     token,
+    base,
     pullRequests,
 }) {
     const {
         owner,
         repo,
     } = github.context.repo;
-    const base = github.context.payload.repository.default_branch;
     const numbers = pullRequests
         .map((pullRequest) => pullRequest.number)
         .sort((first, second) => first - second);
-    const name = `deploy-train/prs-${numbers.join('-')}`;
+    const name = `${trainBranchPrefix}${numbers.join('-')}`;
     const octokit = github.getOctokit(token);
 
     const { data: baseRef } = await octokit.rest.git.getRef({
@@ -105,27 +112,6 @@ export async function mergePullRequest({
     return 'auto-merge';
 }
 
-export async function removeLabel({
-    token,
-    label,
-    pullRequests,
-}) {
-    const {
-        owner,
-        repo,
-    } = github.context.repo;
-    const octokit = github.getOctokit(token);
-
-    for (const pullRequest of pullRequests) {
-        await octokit.rest.issues.removeLabel({
-            owner,
-            repo,
-            issue_number: pullRequest.number,
-            name: label,
-        });
-    }
-}
-
 export async function openPullRequest({
     token,
     head,
@@ -176,6 +162,9 @@ const query = `
                     url
                     headRefName
                     headRefOid
+                    autoMergeRequest {
+                        enabledAt
+                    }
                 }
             }
         }
@@ -190,6 +179,7 @@ function toPullRequest(node) {
         url: node.url,
         branch: node.headRefName,
         sha: node.headRefOid,
+        hasAutoMerge: node.autoMergeRequest !== null,
     };
 }
 
@@ -264,4 +254,27 @@ async function enableAutoMerge({
             pullRequestId,
         },
     );
+}
+
+const trainBranchPrefix = 'deploy-train/prs-';
+
+async function listNumbersOnOpenTrains({
+    octokit,
+}) {
+    const {
+        owner,
+        repo,
+    } = github.context.repo;
+
+    const { data: openPullRequests } = await octokit.rest.pulls.list({
+        owner,
+        repo,
+        state: 'open',
+        per_page: 100,
+    });
+
+    return openPullRequests
+        .map((pullRequest) => pullRequest.head.ref)
+        .filter((branch) => branch.startsWith(trainBranchPrefix))
+        .flatMap((branch) => branch.slice(trainBranchPrefix.length).split('-').map(Number));
 }
