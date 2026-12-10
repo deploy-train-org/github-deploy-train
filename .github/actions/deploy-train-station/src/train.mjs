@@ -3,7 +3,6 @@ import {
     mergePullRequest,
     listOpenPullRequests,
     openPullRequest,
-    removeLabel,
 } from './github.mjs';
 
 export async function prepareTrainDeparture({
@@ -53,12 +52,6 @@ export async function prepareTrainDeparture({
             number: pullRequest.number,
         });
 
-        await removeLabel({
-            token,
-            label,
-            pullRequests,
-        });
-
         log(`#${pullRequest.number} ${outcome}, no train needed`);
 
         return {
@@ -78,12 +71,6 @@ export async function prepareTrainDeparture({
         token,
         head: branch,
         base: target,
-        pullRequests,
-    });
-
-    await removeLabel({
-        token,
-        label,
         pullRequests,
     });
 
