@@ -9,6 +9,7 @@ on:
 concurrency:
   group: deploy-train-station
   cancel-in-progress: false
+  queue: max
 
 jobs:
   deploy:
