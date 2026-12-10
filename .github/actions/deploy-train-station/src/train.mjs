@@ -3,7 +3,6 @@ import {
     mergePullRequest,
     listOpenPullRequests,
     openPullRequest,
-    removeLabel,
 } from './github.mjs';
 
 export async function prepareTrainDeparture({
@@ -14,7 +13,10 @@ export async function prepareTrainDeparture({
     maxWaitMinutes,
     log,
 }) {
-    const pullRequests = await waitForPullRequests({
+    const {
+        pullRequests,
+        reason,
+    } = await waitForPullRequests({
         token,
         label,
         maxPullRequests,
@@ -39,6 +41,8 @@ export async function prepareTrainDeparture({
         };
     }
 
+    log(`Departing, ${reason}`);
+
     if (pullRequests.length === 1) {
         const [pullRequest] = pullRequests;
 
@@ -46,12 +50,6 @@ export async function prepareTrainDeparture({
             token,
             pullRequestId: pullRequest.id,
             number: pullRequest.number,
-        });
-
-        await removeLabel({
-            token,
-            label,
-            pullRequests,
         });
 
         log(`#${pullRequest.number} ${outcome}, no train needed`);
@@ -64,6 +62,7 @@ export async function prepareTrainDeparture({
 
     const branch = await createMergedBranch({
         token,
+        base: target,
         pullRequests,
     });
 
@@ -73,12 +72,6 @@ export async function prepareTrainDeparture({
         token,
         head: branch,
         base: target,
-        pullRequests,
-    });
-
-    await removeLabel({
-        token,
-        label,
         pullRequests,
     });
 
@@ -112,8 +105,25 @@ async function waitForPullRequests({
         .sort((first, second) => first.number - second.number)
         .slice(0, maxPullRequests);
 
-    if (pullRequests.length >= maxPullRequests || Date.now() - startedAt >= maxWaitMinutes * 60 * 1000) {
-        return pullRequests;
+    if (pullRequests.length === 0) {
+        return {
+            pullRequests,
+            reason: 'no eligible PRs',
+        };
+    }
+
+    if (pullRequests.length >= maxPullRequests) {
+        return {
+            pullRequests,
+            reason: `max-pull-requests (${maxPullRequests}) reached`,
+        };
+    }
+
+    if (Date.now() - startedAt >= maxWaitMinutes * 60 * 1000) {
+        return {
+            pullRequests,
+            reason: `max-wait-minutes (${maxWaitMinutes}) elapsed`,
+        };
     }
 
     log(`${pullRequests.length} of ${maxPullRequests} PRs, waiting`);
