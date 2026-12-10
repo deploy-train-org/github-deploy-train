@@ -46,7 +46,8 @@ export async function listOpenPullRequests({
         `repo:${owner}/${repo}`,
         'is:pr',
         'is:open',
-        'review:approved',
+        '-review:required',
+        '-review:changes_requested',
         '-is:queued',
         `label:"${label}"`,
     ].join(' ');
