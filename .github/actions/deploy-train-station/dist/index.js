@@ -37651,18 +37651,38 @@ async function createMergedBranch({
     return name;
 }
 
-async function enableAutoMerge({
+async function mergePullRequest({
     token,
     pullRequestId,
+    number,
 }) {
+    const {
+        owner,
+        repo,
+    } = github_context.repo;
     const octokit = getOctokit(token);
+    const status = await getMergeStateStatus({
+        octokit,
+        pullRequestId,
+    });
 
-    await octokit.graphql(
-        enableAutoMergeMutation,
-        {
-            pullRequestId,
-        },
-    );
+    if (status === 'CLEAN' || status === 'UNSTABLE') {
+        await octokit.rest.pulls.merge({
+            owner,
+            repo,
+            pull_number: number,
+            merge_method: 'merge',
+        });
+
+        return 'merged';
+    }
+
+    await enableAutoMerge({
+        octokit,
+        pullRequestId,
+    });
+
+    return 'auto-merge';
 }
 
 async function removeLabel({
@@ -37710,9 +37730,10 @@ async function openPullRequest({
         body,
     });
 
-    await enableAutoMerge({
+    await mergePullRequest({
         token,
         pullRequestId: pullRequest.node_id,
+        number: pullRequest.number,
     });
 
     return pullRequest.html_url;
@@ -37767,6 +37788,64 @@ const enableAutoMergeMutation = `
     }
 `;
 
+const mergeStateStatusQuery = `
+    query(
+        $pullRequestId: ID!
+    ) {
+        node(
+            id: $pullRequestId
+        ) {
+            ... on PullRequest {
+                mergeStateStatus
+            }
+        }
+    }
+`;
+
+const mergeStateStatusAttempts = 5;
+const mergeStateStatusIntervalMilliseconds = 2 * 1000;
+
+function sleep(milliseconds) {
+    return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+async function getMergeStateStatus({
+    octokit,
+    pullRequestId,
+    attemptsLeft = mergeStateStatusAttempts,
+}) {
+    const { node } = await octokit.graphql(
+        mergeStateStatusQuery,
+        {
+            pullRequestId,
+        },
+    );
+
+    if (node.mergeStateStatus !== 'UNKNOWN' || attemptsLeft <= 1) {
+        return node.mergeStateStatus;
+    }
+
+    await sleep(mergeStateStatusIntervalMilliseconds);
+
+    return getMergeStateStatus({
+        octokit,
+        pullRequestId,
+        attemptsLeft: attemptsLeft - 1,
+    });
+}
+
+async function enableAutoMerge({
+    octokit,
+    pullRequestId,
+}) {
+    await octokit.graphql(
+        enableAutoMergeMutation,
+        {
+            pullRequestId,
+        },
+    );
+}
+
 ;// CONCATENATED MODULE: ./src/train.mjs
 
 
@@ -37806,9 +37885,10 @@ async function prepareTrainDeparture({
     if (pullRequests.length === 1) {
         const [pullRequest] = pullRequests;
 
-        await enableAutoMerge({
+        const outcome = await mergePullRequest({
             token,
             pullRequestId: pullRequest.id,
+            number: pullRequest.number,
         });
 
         await removeLabel({
@@ -37817,7 +37897,7 @@ async function prepareTrainDeparture({
             pullRequests,
         });
 
-        log(`Auto merge enabled on #${pullRequest.number}, no train needed`);
+        log(`#${pullRequest.number} ${outcome}, no train needed`);
 
         return {
             pullRequests,
@@ -37845,7 +37925,7 @@ async function prepareTrainDeparture({
         pullRequests,
     });
 
-    log(`PR opened with auto merge: ${pullRequestUrl}`);
+    log(`PR opened: ${pullRequestUrl}`);
 
     return {
         pullRequests,
@@ -37856,7 +37936,7 @@ async function prepareTrainDeparture({
 
 const pollIntervalMilliseconds = 30 * 1000;
 
-function sleep(milliseconds) {
+function train_sleep(milliseconds) {
     return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
@@ -37881,7 +37961,7 @@ async function waitForPullRequests({
 
     log(`${pullRequests.length} of ${maxPullRequests} PRs, waiting`);
 
-    await sleep(pollIntervalMilliseconds);
+    await train_sleep(pollIntervalMilliseconds);
 
     return waitForPullRequests({
         token,

@@ -71,18 +71,38 @@ export async function createMergedBranch({
     return name;
 }
 
-export async function enableAutoMerge({
+export async function mergePullRequest({
     token,
     pullRequestId,
+    number,
 }) {
+    const {
+        owner,
+        repo,
+    } = github.context.repo;
     const octokit = github.getOctokit(token);
+    const status = await getMergeStateStatus({
+        octokit,
+        pullRequestId,
+    });
 
-    await octokit.graphql(
-        enableAutoMergeMutation,
-        {
-            pullRequestId,
-        },
-    );
+    if (status === 'CLEAN' || status === 'UNSTABLE') {
+        await octokit.rest.pulls.merge({
+            owner,
+            repo,
+            pull_number: number,
+            merge_method: 'merge',
+        });
+
+        return 'merged';
+    }
+
+    await enableAutoMerge({
+        octokit,
+        pullRequestId,
+    });
+
+    return 'auto-merge';
 }
 
 export async function removeLabel({
@@ -130,9 +150,10 @@ export async function openPullRequest({
         body,
     });
 
-    await enableAutoMerge({
+    await mergePullRequest({
         token,
         pullRequestId: pullRequest.node_id,
+        number: pullRequest.number,
     });
 
     return pullRequest.html_url;
@@ -186,3 +207,61 @@ const enableAutoMergeMutation = `
         }
     }
 `;
+
+const mergeStateStatusQuery = `
+    query(
+        $pullRequestId: ID!
+    ) {
+        node(
+            id: $pullRequestId
+        ) {
+            ... on PullRequest {
+                mergeStateStatus
+            }
+        }
+    }
+`;
+
+const mergeStateStatusAttempts = 5;
+const mergeStateStatusIntervalMilliseconds = 2 * 1000;
+
+function sleep(milliseconds) {
+    return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+async function getMergeStateStatus({
+    octokit,
+    pullRequestId,
+    attemptsLeft = mergeStateStatusAttempts,
+}) {
+    const { node } = await octokit.graphql(
+        mergeStateStatusQuery,
+        {
+            pullRequestId,
+        },
+    );
+
+    if (node.mergeStateStatus !== 'UNKNOWN' || attemptsLeft <= 1) {
+        return node.mergeStateStatus;
+    }
+
+    await sleep(mergeStateStatusIntervalMilliseconds);
+
+    return getMergeStateStatus({
+        octokit,
+        pullRequestId,
+        attemptsLeft: attemptsLeft - 1,
+    });
+}
+
+async function enableAutoMerge({
+    octokit,
+    pullRequestId,
+}) {
+    await octokit.graphql(
+        enableAutoMergeMutation,
+        {
+            pullRequestId,
+        },
+    );
+}
