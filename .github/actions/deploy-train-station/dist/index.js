@@ -37619,13 +37619,13 @@ async function listOpenPullRequests({
 
 async function createMergedBranch({
     token,
+    base,
     pullRequests,
 }) {
     const {
         owner,
         repo,
     } = github_context.repo;
-    const base = github_context.payload.repository.default_branch;
     const numbers = pullRequests
         .map((pullRequest) => pullRequest.number)
         .sort((first, second) => first - second);
@@ -37919,6 +37919,7 @@ async function prepareTrainDeparture({
 
     const branch = await createMergedBranch({
         token,
+        base: target,
         pullRequests,
     });
 

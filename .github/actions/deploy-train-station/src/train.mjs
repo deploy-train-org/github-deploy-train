@@ -62,6 +62,7 @@ export async function prepareTrainDeparture({
 
     const branch = await createMergedBranch({
         token,
+        base: target,
         pullRequests,
     });
 

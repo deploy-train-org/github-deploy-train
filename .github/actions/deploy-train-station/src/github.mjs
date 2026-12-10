@@ -39,13 +39,13 @@ export async function listOpenPullRequests({
 
 export async function createMergedBranch({
     token,
+    base,
     pullRequests,
 }) {
     const {
         owner,
         repo,
     } = github.context.repo;
-    const base = github.context.payload.repository.default_branch;
     const numbers = pullRequests
         .map((pullRequest) => pullRequest.number)
         .sort((first, second) => first - second);
