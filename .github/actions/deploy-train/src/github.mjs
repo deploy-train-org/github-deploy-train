@@ -1,6 +1,7 @@
 import * as github from '@actions/github';
 import {
     enableAutoMergeMutation,
+    enqueuePullRequestMutation,
     mergeStateStatusQuery,
     searchPullRequestsQuery,
 } from './graphql.mjs';
@@ -126,6 +127,20 @@ export async function mergePullRequest({
     });
 
     if (isMergeable(status)) {
+        const hasQueue = await hasMergeQueue({
+            octokit,
+            number,
+        });
+
+        if (hasQueue) {
+            await enqueuePullRequest({
+                octokit,
+                pullRequestId,
+            });
+
+            return 'enqueued';
+        }
+
         await octokit.rest.pulls.merge({
             owner,
             repo,
@@ -318,6 +333,42 @@ async function enableAutoMerge({
 }) {
     await octokit.graphql(
         enableAutoMergeMutation,
+        {
+            pullRequestId,
+        },
+    );
+}
+
+async function hasMergeQueue({
+    octokit,
+    number,
+}) {
+    const {
+        owner,
+        repo,
+    } = github.context.repo;
+
+    const { data: pullRequest } = await octokit.rest.pulls.get({
+        owner,
+        repo,
+        pull_number: number,
+    });
+
+    const { data: rules } = await octokit.rest.repos.getBranchRules({
+        owner,
+        repo,
+        branch: pullRequest.base.ref,
+    });
+
+    return rules.some((rule) => rule.type === 'merge_queue');
+}
+
+async function enqueuePullRequest({
+    octokit,
+    pullRequestId,
+}) {
+    await octokit.graphql(
+        enqueuePullRequestMutation,
         {
             pullRequestId,
         },
