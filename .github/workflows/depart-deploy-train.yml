@@ -1,4 +1,4 @@
-name: depart-deploy-train
+name: Depart Deploy Train Workflow
 
 on:
   workflow_call:
