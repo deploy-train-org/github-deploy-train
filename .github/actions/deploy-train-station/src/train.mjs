@@ -186,6 +186,8 @@ async function waitForPullRequests({
         };
     }
 
+    log(`${pullRequests.length} of ${maxPullRequests} PRs`);
+
     if (pullRequests.length >= maxPullRequests) {
         return {
             pullRequests,
@@ -199,8 +201,6 @@ async function waitForPullRequests({
             reason: `max-wait-minutes (${maxWaitMinutes}) elapsed`,
         };
     }
-
-    log(`${pullRequests.length} of ${maxPullRequests} PRs, waiting`);
 
     await sleep(pollIntervalMilliseconds);
 
