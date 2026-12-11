@@ -21,7 +21,7 @@ async function depart() {
     } = await prepareTrainDeparture({
         token: getRequiredInput('token'),
         label: getRequiredInput('label'),
-        target: getRequiredInput('target-branch'),
+        targetBranch: getRequiredInput('target-branch'),
         maxPullRequests: Number(getRequiredInput('max-pull-requests')),
         maxWaitMinutes: Number(getRequiredInput('max-wait-minutes')),
         log: core.info,
@@ -50,7 +50,7 @@ async function depart() {
 async function decouple() {
     await decoupleTrain({
         token: getRequiredInput('token'),
-        target: getRequiredInput('target-branch'),
+        targetBranch: getRequiredInput('target-branch'),
         failedBranch: getRequiredInput('failed-train-branch'),
         log: core.info,
     });
