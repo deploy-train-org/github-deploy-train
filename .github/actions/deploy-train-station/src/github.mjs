@@ -70,14 +70,24 @@ export async function createMergedBranch({
         sha: baseRef.object.sha,
     });
 
-    for (const pullRequest of pullRequests) {
-        await octokit.rest.repos.merge({
+    try {
+        for (const pullRequest of pullRequests) {
+            await octokit.rest.repos.merge({
+                owner,
+                repo,
+                base: name,
+                head: pullRequest.sha,
+                commit_message: `Merge #${pullRequest.number} ${pullRequest.title}`,
+            });
+        }
+    } catch (error) {
+        await octokit.rest.git.deleteRef({
             owner,
             repo,
-            base: name,
-            head: pullRequest.sha,
-            commit_message: `Merge #${pullRequest.number} ${pullRequest.title}`,
+            ref: `heads/${name}`,
         });
+
+        throw error;
     }
 
     return name;
