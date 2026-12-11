@@ -256,22 +256,6 @@ export async function closeTrain({
     return openPullRequests[0].title;
 }
 
-function isMergeable(status) {
-    return status === 'CLEAN' || status === 'UNSTABLE';
-}
-
-function toPullRequest(node) {
-    return {
-        id: node.id,
-        number: node.number,
-        title: node.title,
-        url: node.url,
-        branch: node.headRefName,
-        sha: node.headRefOid,
-        hasAutoMerge: node.autoMergeRequest !== null,
-    };
-}
-
 async function enableAutoMergePullRequest({
     token,
     owner,
@@ -288,28 +272,4 @@ async function enableAutoMergePullRequest({
             pullRequestId,
         },
     );
-}
-
-async function hasMergeQueue({
-    octokit,
-    number,
-}) {
-    const {
-        owner,
-        repo,
-    } = github.context.repo;
-
-    const { data: pullRequest } = await octokit.rest.pulls.get({
-        owner,
-        repo,
-        pull_number: number,
-    });
-
-    const { data: rules } = await octokit.rest.repos.getBranchRules({
-        owner,
-        repo,
-        branch: pullRequest.base.ref,
-    });
-
-    return rules.some((rule) => rule.type === 'merge_queue');
 }
