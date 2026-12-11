@@ -1,4 +1,4 @@
-name: production-depart-deploy-train
+name: main-depart-deploy-train
 
 on:
   pull_request:
