@@ -51,7 +51,7 @@ async function decouple() {
     await decoupleTrain({
         token: getRequiredInput('token'),
         targetBranch: getRequiredInput('target-branch'),
-        failedBranch: getRequiredInput('failed-train-branch'),
+        failedTrainBranch: getRequiredInput('failed-train-branch'),
         log: core.info,
     });
 }

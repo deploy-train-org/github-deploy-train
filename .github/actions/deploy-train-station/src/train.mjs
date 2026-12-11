@@ -11,7 +11,7 @@ import {
 export async function prepareTrainDeparture({
     token,
     label,
-    target,
+    targetBranch,
     maxPullRequests,
     maxWaitMinutes,
     log,
@@ -51,7 +51,7 @@ export async function prepareTrainDeparture({
         pullRequestUrl,
     } = await boardPullRequests({
         token,
-        target,
+        targetBranch,
         pullRequests,
         log,
     });
@@ -65,14 +65,14 @@ export async function prepareTrainDeparture({
 
 export async function decoupleTrain({
     token,
-    target,
-    failedBranch,
+    targetBranch,
+    failedTrainBranch,
     log,
 }) {
-    const numbers = getTrainNumbers(failedBranch);
+    const numbers = getTrainNumbers(failedTrainBranch);
 
     if (numbers.length < 2) {
-        log(`${failedBranch} has less than 2 PRs, nothing to decouple`);
+        log(`${failedTrainBranch} has less than 2 PRs, nothing to decouple`);
 
         return;
     }
@@ -91,12 +91,12 @@ export async function decoupleTrain({
 
     const closed = await closeTrain({
         token,
-        branch: failedBranch,
+        branch: failedTrainBranch,
         comment: `Validate failed, decoupling into ${halves.map((half) => half.map((pullRequest) => `#${pullRequest.number}`).join(' ')).join(' and ')}`,
     });
 
     if (!closed) {
-        log(`No open PR for ${failedBranch}, nothing to decouple`);
+        log(`No open PR for ${failedTrainBranch}, nothing to decouple`);
 
         return;
     }
@@ -106,7 +106,7 @@ export async function decoupleTrain({
 
         await boardPullRequests({
             token,
-            target,
+            targetBranch,
             pullRequests: half,
             log,
         });
@@ -115,7 +115,7 @@ export async function decoupleTrain({
 
 async function boardPullRequests({
     token,
-    target,
+    targetBranch,
     pullRequests,
     log,
 }) {
@@ -137,7 +137,7 @@ async function boardPullRequests({
 
     const branch = await createMergedBranch({
         token,
-        base: target,
+        base: targetBranch,
         pullRequests,
     });
 
@@ -146,7 +146,7 @@ async function boardPullRequests({
     const pullRequestUrl = await openPullRequest({
         token,
         head: branch,
-        base: target,
+        base: targetBranch,
         pullRequests,
     });
 
