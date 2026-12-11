@@ -7,17 +7,16 @@ on:
       - qa
   merge_group:
 
-concurrency:
-  group: deploy-validate
-  cancel-in-progress: false
-  queue: max
-
 jobs:
   deploy:
     if: github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    concurrency:
+      group: deploy-validate
+      cancel-in-progress: false
+      queue: max
     steps:
       - name: Checkout
         uses: actions/checkout@v4
