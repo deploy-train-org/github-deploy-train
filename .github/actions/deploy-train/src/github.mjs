@@ -137,7 +137,7 @@ export async function mergePullRequest({
                 pullRequestId,
             });
 
-            return 'auto-merge';
+            return;
         }
 
         await octokit.rest.pulls.merge({
@@ -147,15 +147,13 @@ export async function mergePullRequest({
             merge_method: 'merge',
         });
 
-        return 'merged';
+        return;
     }
 
     await enableAutoMerge({
         octokit,
         pullRequestId,
     });
-
-    return 'auto-merge';
 }
 
 export async function openPullRequest({

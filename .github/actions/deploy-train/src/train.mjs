@@ -123,13 +123,13 @@ async function boardPullRequests({
     if (pullRequests.length === 1) {
         const [pullRequest] = pullRequests;
 
-        const outcome = await mergePullRequest({
+        await mergePullRequest({
             token,
             pullRequestId: pullRequest.id,
             number: pullRequest.number,
         });
 
-        log(`#${pullRequest.number} ${outcome}, no train needed`);
+        log(`No train needed for #${pullRequest.number}`);
 
         return {
             pullRequestUrl: pullRequest.url,
