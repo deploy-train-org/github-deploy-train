@@ -17,12 +17,13 @@ on:
         required: true
 
 concurrency:
-  group: deploy-train-station
+  group: decouple-deploy-train-${{ inputs.target-branch }}
   cancel-in-progress: false
   queue: max
 
 jobs:
   decouple-deploy-train:
+    name: Decouple Deploy Train
     runs-on: ubuntu-latest
     permissions:
       contents: write
