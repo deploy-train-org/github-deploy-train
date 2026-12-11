@@ -40,5 +40,5 @@ outputs:
     description: URL of the PR with auto merge enabled, the train PR or the only eligible PR itself
 
 runs:
-  using: node26
+  using: node24
   main: src/index.mjs
