@@ -1,7 +1,6 @@
 import * as github from '@actions/github';
 import {
     enableAutoMergeMutation,
-    enqueuePullRequestMutation,
     mergeStateStatusQuery,
     searchPullRequestsQuery,
 } from './graphql.mjs';
@@ -133,12 +132,12 @@ export async function mergePullRequest({
         });
 
         if (hasQueue) {
-            await enqueuePullRequest({
+            await enableAutoMerge({
                 octokit,
                 pullRequestId,
             });
 
-            return 'enqueued';
+            return 'auto-merge';
         }
 
         await octokit.rest.pulls.merge({
@@ -361,18 +360,6 @@ async function hasMergeQueue({
     });
 
     return rules.some((rule) => rule.type === 'merge_queue');
-}
-
-async function enqueuePullRequest({
-    octokit,
-    pullRequestId,
-}) {
-    await octokit.graphql(
-        enqueuePullRequestMutation,
-        {
-            pullRequestId,
-        },
-    );
 }
 
 const trainBranchPrefix = 'deploy-train/prs-';

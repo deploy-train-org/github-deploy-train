@@ -52,17 +52,3 @@ export const enableAutoMergeMutation = `
         }
     }
 `;
-
-export const enqueuePullRequestMutation = `
-    mutation(
-        $pullRequestId: ID!
-    ) {
-        enqueuePullRequest(
-            input: {
-                pullRequestId: $pullRequestId
-            }
-        ) {
-            clientMutationId
-        }
-    }
-`;
