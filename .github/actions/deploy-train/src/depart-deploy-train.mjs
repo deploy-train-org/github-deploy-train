@@ -3,7 +3,7 @@ import {
     createMergedBranch,
     getPullRequests,
     listEligiblePullRequests,
-    mergePullRequest,
+    enableAutoMergePullRequest,
     openPullRequest,
 } from './github.mjs';
 
@@ -123,6 +123,8 @@ function sleep(milliseconds) {
 
 async function boardPullRequests({
     token,
+    owner,
+    repo,
     targetBranch,
     pullRequestTitle,
     pullRequests,
@@ -131,10 +133,11 @@ async function boardPullRequests({
     if (pullRequests.length === 1) {
         const [pullRequest] = pullRequests;
 
-        await mergePullRequest({
+        await enableAutoMergePullRequest({
             token,
+            owner,
+            repo,
             pullRequestId: pullRequest.id,
-            number: pullRequest.number,
         });
 
         log(`No train needed for #${pullRequest.number}`);

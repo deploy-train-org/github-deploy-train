@@ -256,7 +256,7 @@ export async function closeTrain({
     return openPullRequests[0].title;
 }
 
-async function enableAutoMergePullRequest({
+export async function enableAutoMergePullRequest({
     token,
     owner,
     repo,
