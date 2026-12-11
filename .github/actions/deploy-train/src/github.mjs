@@ -260,14 +260,15 @@ export async function enableAutoMergePullRequest({
     );
 }
 
-function fromPullRequest (pullRequest) {
+function fromPullRequest(pullRequest) {
     return {
         nodeId: pullRequest.node_id,
         number: pullRequest.number,
         title: pullRequest.title,
-        url: pullRequest.url,
-        sha: pullRequest.sha,
+        url: pullRequest.html_url,
+        sha: pullRequest.head.sha,
+        branch: pullRequest.head.ref,
         mergeable: pullRequest.mergeable,
-        hasAutoMerge: pullRequest.hasAutoMerge,
+        hasAutoMerge: pullRequest.auto_merge !== null,
     };
 }
