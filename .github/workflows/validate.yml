@@ -5,7 +5,6 @@ on:
     branches:
       - main
       - qa
-      - production
 
 concurrency:
   group: deploy-validate
