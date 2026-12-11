@@ -1,5 +1,8 @@
 import * as core from '@actions/core';
-import { prepareTrainDeparture } from './train.mjs';
+import {
+    decoupleTrain,
+    prepareTrainDeparture,
+} from './train.mjs';
 
 function getRequiredInput(name) {
     return core.getInput(
@@ -10,7 +13,7 @@ function getRequiredInput(name) {
     );
 }
 
-async function run() {
+async function depart() {
     const {
         pullRequests,
         branch,
@@ -42,6 +45,33 @@ async function run() {
             pullRequestUrl,
         );
     }
+}
+
+async function decouple() {
+    await decoupleTrain({
+        token: getRequiredInput('token'),
+        target: getRequiredInput('target-branch'),
+        failedBranch: getRequiredInput('failed-train-branch'),
+        log: core.info,
+    });
+}
+
+async function run() {
+    const mode = getRequiredInput('mode');
+
+    if (mode === 'depart') {
+        await depart();
+
+        return;
+    }
+
+    if (mode === 'decouple') {
+        await decouple();
+
+        return;
+    }
+
+    throw new Error(`Unknown mode ${mode}, expected depart or decouple`);
 }
 
 try {

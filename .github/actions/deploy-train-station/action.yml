@@ -1,29 +1,36 @@
 name: deploy-train-station
-description: Lists open PRs not blocked by reviews and outside the merge queue that have the deploy train label
+description: Departs deploy trains from labeled PRs and decouples a failed train into two smaller trains
 
 inputs:
+  mode:
+    description: depart boards the labeled PRs on a train, decouple splits a failed train into two
+    required: true
   token:
     description: Token with read access to pull requests and write access to contents and pull requests
     required: true
+  target-branch:
+    description: Target branch of the PRs opened from the train branches
+    required: true
   label:
-    description: Label that marks a PR as ready for the deploy train
+    description: Label that marks a PR as ready for the deploy train, used by depart
     required: false
     default: Ready To Deploy Train
-  target-branch:
-    description: Target branch of the PR opened from the deploy train branch
-    required: true
   max-pull-requests:
-    description: Maximum number of PRs on the train, the train departs as soon as it is reached
+    description: Maximum number of PRs on the train, the train departs as soon as it is reached, used by depart
     required: false
     default: '100'
   max-wait-minutes:
-    description: Maximum minutes to wait for more PRs before the train departs with the ones found
+    description: Maximum minutes to wait for more PRs before the train departs with the ones found, used by depart
     required: false
     default: '0'
+  failed-train-branch:
+    description: Branch of the train whose validate failed, used by decouple
+    required: false
+    default: ''
 
 outputs:
   pull-requests:
-    description: JSON with number, title, branch, sha and URL of each eligible PR
+    description: JSON with number, title, branch, sha and URL of each eligible PR, set by depart
   branch:
     description: Name of the train branch, named after the PR numbers in ascending order, not set when a single PR is eligible
   pull-request-url:

@@ -38,7 +38,7 @@ jobs:
             node --check "$file"
           done
 
-  uncouple:
+  decouple:
     needs: validate
     if: failure() && startsWith(github.head_ref, 'deploy-train/prs-')
     runs-on: ubuntu-latest
@@ -64,9 +64,10 @@ jobs:
         working-directory: .github/actions/deploy-train-station
         run: npm ci
 
-      - name: Uncouple failed train
-        uses: ./.github/actions/uncouple-train-station
+      - name: Decouple failed train
+        uses: ./.github/actions/deploy-train-station
         with:
+          mode: decouple
           token: ${{ secrets.GITHUB_TOKEN }}
           target-branch: main
           failed-train-branch: ${{ github.head_ref }}
