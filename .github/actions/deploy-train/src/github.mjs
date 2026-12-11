@@ -1,9 +1,5 @@
 import * as github from '@actions/github';
-import {
-    enableAutoMergeMutation,
-    mergeStateStatusQuery,
-    searchPullRequestsQuery,
-} from './graphql.mjs';
+import { enableAutoMergeMutation } from './graphql.mjs';
 
 export async function listEligiblePullRequests ({
     token,
