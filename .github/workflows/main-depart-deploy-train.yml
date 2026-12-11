@@ -26,7 +26,7 @@ jobs:
     with:
       target-branch: main
       pull-request-title: Deploy Train To Main
-      max-pull-requests: 2
+      max-pull-requests: 10
       max-wait-minutes: 0
     secrets:
       token: ${{ secrets.DEPLOY_TRAIN_TOKEN }}
