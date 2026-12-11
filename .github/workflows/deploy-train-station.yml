@@ -6,7 +6,6 @@ on:
       - labeled
     branches:
       - main
-  workflow_dispatch:
 
 jobs:
   depart-deploy-train:

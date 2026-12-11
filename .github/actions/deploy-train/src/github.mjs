@@ -160,6 +160,7 @@ export async function openPullRequest({
     token,
     head,
     base,
+    pullRequestTitle,
     pullRequests,
 }) {
     const {
@@ -176,7 +177,7 @@ export async function openPullRequest({
         repo,
         head,
         base,
-        title: `Deploy train ${head}`,
+        title: pullRequestTitle || `Deploy train ${head}`,
         body,
     });
 
@@ -248,7 +249,7 @@ export async function closeTrain({
     });
 
     if (openPullRequests.length === 0) {
-        return false;
+        return null;
     }
 
     for (const pullRequest of openPullRequests) {
@@ -273,7 +274,7 @@ export async function closeTrain({
         ref: `heads/${branch}`,
     });
 
-    return true;
+    return openPullRequests[0].title;
 }
 
 function isMergeable(status) {

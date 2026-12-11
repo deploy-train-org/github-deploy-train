@@ -12,6 +12,7 @@ export async function prepareTrainDeparture({
     token,
     label,
     targetBranch,
+    pullRequestTitle,
     maxPullRequests,
     maxWaitMinutes,
     log,
@@ -53,6 +54,7 @@ export async function prepareTrainDeparture({
     } = await boardPullRequests({
         token,
         targetBranch,
+        pullRequestTitle,
         pullRequests,
         log,
     });
@@ -90,13 +92,13 @@ export async function decoupleTrain({
         pullRequests.slice(middle),
     ];
 
-    const closed = await closeTrain({
+    const failedPullRequestTitle = await closeTrain({
         token,
         branch: failedTrainBranch,
         comment: `Validate failed, decoupling into ${halves.map((half) => half.map((pullRequest) => `#${pullRequest.number}`).join(' ')).join(' and ')}`,
     });
 
-    if (!closed) {
+    if (failedPullRequestTitle === null) {
         log(`No open PR for ${failedTrainBranch}, nothing to decouple`);
 
         return;
@@ -108,6 +110,7 @@ export async function decoupleTrain({
         await boardPullRequests({
             token,
             targetBranch,
+            pullRequestTitle: failedPullRequestTitle,
             pullRequests: half,
             log,
         });
@@ -117,6 +120,7 @@ export async function decoupleTrain({
 async function boardPullRequests({
     token,
     targetBranch,
+    pullRequestTitle,
     pullRequests,
     log,
 }) {
@@ -148,6 +152,7 @@ async function boardPullRequests({
         token,
         head: branch,
         base: targetBranch,
+        pullRequestTitle,
         pullRequests,
     });
 
