@@ -1,4 +1,4 @@
-name: depart-deploy-train
+name: Depart Deploy Train Workflow
 
 on:
   workflow_call:
@@ -27,12 +27,13 @@ on:
         required: true
 
 concurrency:
-  group: deploy-train-station
+  group: depart-deploy-train-${{ inputs.target-branch }}
   cancel-in-progress: false
   queue: max
 
 jobs:
   depart-deploy-train:
+    name: Depart Deploy Train
     runs-on: ubuntu-latest
     permissions:
       contents: write

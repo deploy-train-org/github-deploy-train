@@ -8,16 +8,19 @@ on:
   merge_group:
 
 concurrency:
-  group: deploy-validate
+  group: validate-${{ github.event.pull_request.number }}
   cancel-in-progress: false
-  queue: max
-
+  
 jobs:
   validate:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    concurrency:
+      group: deploy-validate
+      cancel-in-progress: false
+      queue: max
     defaults:
       run:
         working-directory: .github/actions/deploy-train
