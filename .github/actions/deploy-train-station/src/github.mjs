@@ -36,10 +36,25 @@ export async function listOpenPullRequests({
         octokit,
     });
 
-    return page.nodes
+    const candidates = page.nodes
         .map(toPullRequest)
         .filter((pullRequest) => !pullRequest.hasAutoMerge)
         .filter((pullRequest) => !numbersOnTrains.includes(pullRequest.number));
+
+    const pullRequests = [];
+
+    for (const pullRequest of candidates) {
+        const status = await getMergeStateStatus({
+            octokit,
+            pullRequestId: pullRequest.id,
+        });
+
+        if (isMergeable(status)) {
+            pullRequests.push(pullRequest);
+        }
+    }
+
+    return pullRequests;
 }
 
 export async function createMergedBranch({
@@ -108,7 +123,7 @@ export async function mergePullRequest({
         pullRequestId,
     });
 
-    if (status === 'CLEAN' || status === 'UNSTABLE') {
+    if (isMergeable(status)) {
         await octokit.rest.pulls.merge({
             owner,
             repo,
@@ -245,6 +260,10 @@ export async function closeTrain({
     });
 
     return true;
+}
+
+function isMergeable(status) {
+    return status === 'CLEAN' || status === 'UNSTABLE';
 }
 
 function toPullRequest(node) {
