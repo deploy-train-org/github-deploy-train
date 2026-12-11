@@ -1,8 +1,7 @@
 import * as core from '@actions/core';
-import {
-    decoupleTrain,
-    prepareTrainDeparture,
-} from './train.mjs';
+
+import decoupleDeployTrain from './decouple-deploy-train.mjs';
+import departDeployTrain from './depart-deploy-train.mjs';
 
 function getRequiredInput(name) {
     return core.getInput(
@@ -18,7 +17,7 @@ async function depart() {
         pullRequests,
         branch,
         pullRequestUrl,
-    } = await prepareTrainDeparture({
+    } = await departDeployTrain({
         token: getRequiredInput('token'),
         label: getRequiredInput('label'),
         pullRequestTitle: getRequiredInput('pull-request-title'),
@@ -49,7 +48,7 @@ async function depart() {
 }
 
 async function decouple() {
-    await decoupleTrain({
+    await decoupleDeployTrain({
         token: getRequiredInput('token'),
         targetBranch: getRequiredInput('target-branch'),
         failedTrainBranch: getRequiredInput('failed-train-branch'),
@@ -60,19 +59,16 @@ async function decouple() {
 async function run() {
     const mode = getRequiredInput('mode');
 
-    if (mode === 'depart') {
-        await depart();
+    switch (mode) {
+        case 'depart':
+            return depart();
 
-        return;
+        case 'decouple':
+            return decouple();
+
+        default:
+            throw new Error(`Unknown mode ${mode}, expected depart or decouple`);
     }
-
-    if (mode === 'decouple') {
-        await decouple();
-
-        return;
-    }
-
-    throw new Error(`Unknown mode ${mode}, expected depart or decouple`);
 }
 
 try {
