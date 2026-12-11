@@ -40,7 +40,7 @@ jobs:
 
       - name: Check syntax
         run: |
-          for file in src/*.js src/*.mjs; do
+          for file in src/*.mjs; do
             node --check "$file"
           done
 

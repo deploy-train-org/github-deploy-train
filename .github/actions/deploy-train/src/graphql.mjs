@@ -1,11 +1,12 @@
 export const searchPullRequestsQuery = `
     query(
         $search: String!
+        $maxPullRequests: Int!
     ) {
         search(
             query: $search
             type: ISSUE
-            first: 100
+            first: $maxPullRequests
         ) {
             nodes {
                 ... on PullRequest {
@@ -40,11 +41,11 @@ export const mergeStateStatusQuery = `
 
 export const enableAutoMergeMutation = `
     mutation(
-        $pullRequestId: ID!
+        $pullRequestNodeId: ID!
     ) {
         enablePullRequestAutoMerge(
             input: {
-                pullRequestId: $pullRequestId
+                pullRequestId: $pullRequestNodeId
                 mergeMethod: MERGE
             }
         ) {
