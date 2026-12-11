@@ -63,7 +63,7 @@ export async function prepareTrainDeparture({
     };
 }
 
-export async function bisectTrain({
+export async function uncoupleTrain({
     token,
     target,
     failedBranch,
@@ -72,7 +72,7 @@ export async function bisectTrain({
     const numbers = getTrainNumbers(failedBranch);
 
     if (numbers.length < 2) {
-        log(`${failedBranch} has less than 2 PRs, nothing to bisect`);
+        log(`${failedBranch} has less than 2 PRs, nothing to uncouple`);
 
         return;
     }
@@ -92,11 +92,11 @@ export async function bisectTrain({
     const closed = await closeTrain({
         token,
         branch: failedBranch,
-        comment: `Validate failed, bisecting into ${halves.map((half) => half.map((pullRequest) => `#${pullRequest.number}`).join(' ')).join(' and ')}`,
+        comment: `Validate failed, uncoupling into ${halves.map((half) => half.map((pullRequest) => `#${pullRequest.number}`).join(' ')).join(' and ')}`,
     });
 
     if (!closed) {
-        log(`No open PR for ${failedBranch}, nothing to bisect`);
+        log(`No open PR for ${failedBranch}, nothing to uncouple`);
 
         return;
     }

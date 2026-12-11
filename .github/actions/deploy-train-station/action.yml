@@ -20,10 +20,6 @@ inputs:
     description: Maximum minutes to wait for more PRs before the train departs with the ones found
     required: false
     default: '0'
-  failed-train-branch:
-    description: Branch of a train whose validate failed, when set the action bisects that train into two instead of departing a new one
-    required: false
-    default: ''
 
 outputs:
   pull-requests:

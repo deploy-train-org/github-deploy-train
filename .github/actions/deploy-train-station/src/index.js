@@ -1,8 +1,5 @@
 import * as core from '@actions/core';
-import {
-    bisectTrain,
-    prepareTrainDeparture,
-} from './train.mjs';
+import { prepareTrainDeparture } from './train.mjs';
 
 function getRequiredInput(name) {
     return core.getInput(
@@ -14,19 +11,6 @@ function getRequiredInput(name) {
 }
 
 async function run() {
-    const failedBranch = core.getInput('failed-train-branch');
-
-    if (failedBranch) {
-        await bisectTrain({
-            token: getRequiredInput('token'),
-            target: getRequiredInput('target-branch'),
-            failedBranch,
-            log: core.info,
-        });
-
-        return;
-    }
-
     const {
         pullRequests,
         branch,
