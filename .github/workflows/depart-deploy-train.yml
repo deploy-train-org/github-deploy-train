@@ -28,7 +28,7 @@ concurrency:
   queue: max
 
 jobs:
-  depart:
+  depart-deploy-train:
     runs-on: ubuntu-latest
     permissions:
       contents: write

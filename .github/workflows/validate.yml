@@ -39,7 +39,7 @@ jobs:
             node --check "$file"
           done
 
-  decouple:
+  decouple-deploy-train:
     needs: validate
     if: failure() && startsWith(github.head_ref, 'deploy-train/prs-')
     permissions:

@@ -22,7 +22,7 @@ concurrency:
   queue: max
 
 jobs:
-  decouple:
+  decouple-deploy-train:
     runs-on: ubuntu-latest
     permissions:
       contents: write

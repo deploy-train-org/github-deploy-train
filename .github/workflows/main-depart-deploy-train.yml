@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  depart:
+  depart-deploy-train:
     if: github.event_name != 'pull_request' || github.event.label.name == 'Ready To Deploy Train'
     permissions:
       contents: write
