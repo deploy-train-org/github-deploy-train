@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - qa
+  merge_group:
 
 concurrency:
   group: deploy-validate
