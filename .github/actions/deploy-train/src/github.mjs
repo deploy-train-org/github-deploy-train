@@ -1,13 +1,14 @@
 import * as github from '@actions/github';
 import { enableAutoMergeMutation } from './graphql.mjs';
 
+const { owner, repo } = github.context.repo;
+
 export async function listEligiblePullRequests ({
     token,
     label,
     targetBranch,
     maxPullRequests,
 }) {
-    const { owner, repo } = github.context.repo;
     const octokit = github.getOctokit(token);
 
     const search = [
@@ -30,8 +31,6 @@ export async function listEligiblePullRequests ({
 
     const pullRequests = await findPullRequestByNumbers({
         token,
-        owner,
-        repo,
         pullRequestNumbers,
     });
 
@@ -42,8 +41,6 @@ export async function listEligiblePullRequests ({
 
 async function findPullRequestByNumbers ({
     token,
-    owner,
-    repo,
     pullRequestNumbers,
 }) {
     const pullRequests = [];
@@ -51,8 +48,6 @@ async function findPullRequestByNumbers ({
     for (const pullRequestNumber of pullRequestNumbers) {
         const pullRequest = await findPullRequestByNumber({
             token,
-            owner,
-            repo,
             pullRequestNumber,
         });
 
@@ -64,8 +59,6 @@ async function findPullRequestByNumbers ({
 
 async function findPullRequestByNumber ({
     token,
-    owner,
-    repo,
     pullRequestNumber,
 }) {
     const octokit = github.getOctokit(token);
@@ -92,11 +85,6 @@ export async function createMergedBranch({
     base,
     pullRequests,
 }) {
-    const {
-        owner,
-        repo,
-    } = github.context.repo;
-    
     const octokit = github.getOctokit(token);
     
     const { data: baseRef } = await octokit.rest.git.getRef({
@@ -144,10 +132,6 @@ export async function openPullRequest({
     pullRequestTitle,
     pullRequestBody,
 }) {
-    const {
-        owner,
-        repo,
-    } = github.context.repo;
     const octokit = github.getOctokit(token);
 
     const { data: pullRequest } = await octokit.rest.pulls.create({
@@ -166,10 +150,6 @@ export async function getPullRequests({
     token,
     numbers,
 }) {
-    const {
-        owner,
-        repo,
-    } = github.context.repo;
     const octokit = github.getOctokit(token);
     const pullRequests = [];
 
@@ -200,10 +180,6 @@ export async function closeTrain({
     branch,
     comment,
 }) {
-    const {
-        owner,
-        repo,
-    } = github.context.repo;
     const octokit = github.getOctokit(token);
 
     const { data: openPullRequests } = await octokit.rest.pulls.list({
@@ -244,8 +220,6 @@ export async function closeTrain({
 
 export async function enableAutoMergePullRequest({
     token,
-    owner,
-    repo,
     pullRequestNodeId,
 }) {
     const octokit = github.getOctokit(token);
