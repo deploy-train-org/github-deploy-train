@@ -1,7 +1,7 @@
 name: Main Depart Deploy Train
 
 concurrency:
-  group: main-depart-deploy-train-${{ github.event.pull_request.number }}
+  group: main-depart-deploy-train-${{ github.event.pull_request.number || github.event.check_suite.head_sha }}
   cancel-in-progress: false
 
 on:
@@ -15,18 +15,32 @@ on:
     branches:
       - main
 
+  check_suite:
+    types:
+      - completed
+
 jobs:
   depart-deploy-train:
     name: Depart Deploy Train
-    if: contains(github.event.pull_request.labels.*.name, 'Ready To Deploy Train')
+
+    if: |
+      github.event_name == 'pull_request' &&
+      contains(github.event.pull_request.labels.*.name, 'Ready To Deploy Train') ||
+      github.event_name == 'check_suite' &&
+      github.event.check_suite.conclusion == 'success'
+
     permissions:
       contents: write
       pull-requests: write
+      checks: read
+
     uses: ./.github/workflows/depart-deploy-train.yml
+
     with:
       target-branch: main
       pull-request-title: Deploy Train To Main
       max-pull-requests: 10
       max-wait-minutes: 0
+
     secrets:
       token: ${{ secrets.DEPLOY_TRAIN_TOKEN }}
