@@ -1,9 +1,11 @@
 name: deploy
 
 on:
-  push:
+  pull_request:
     branches:
       - main
+      - qa
+  merge_group:
   workflow_dispatch:
 
 concurrency:

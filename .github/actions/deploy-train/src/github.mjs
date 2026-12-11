@@ -126,6 +126,20 @@ export async function mergePullRequest({
     });
 
     if (isMergeable(status)) {
+        const hasQueue = await hasMergeQueue({
+            octokit,
+            number,
+        });
+
+        if (hasQueue) {
+            await enableAutoMerge({
+                octokit,
+                pullRequestId,
+            });
+
+            return;
+        }
+
         await octokit.rest.pulls.merge({
             owner,
             repo,
@@ -133,15 +147,13 @@ export async function mergePullRequest({
             merge_method: 'merge',
         });
 
-        return 'merged';
+        return;
     }
 
     await enableAutoMerge({
         octokit,
         pullRequestId,
     });
-
-    return 'auto-merge';
 }
 
 export async function openPullRequest({
@@ -322,6 +334,30 @@ async function enableAutoMerge({
             pullRequestId,
         },
     );
+}
+
+async function hasMergeQueue({
+    octokit,
+    number,
+}) {
+    const {
+        owner,
+        repo,
+    } = github.context.repo;
+
+    const { data: pullRequest } = await octokit.rest.pulls.get({
+        owner,
+        repo,
+        pull_number: number,
+    });
+
+    const { data: rules } = await octokit.rest.repos.getBranchRules({
+        owner,
+        repo,
+        branch: pullRequest.base.ref,
+    });
+
+    return rules.some((rule) => rule.type === 'merge_queue');
 }
 
 const trainBranchPrefix = 'deploy-train/prs-';
