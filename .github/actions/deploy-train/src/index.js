@@ -21,7 +21,7 @@ async function depart() {
     } = await prepareTrainDeparture({
         token: getRequiredInput('token'),
         label: getRequiredInput('label'),
-        pullRequestTitle: core.getInput('pull-request-title'),
+        pullRequestTitle: getRequiredInput('pull-request-title'),
         targetBranch: getRequiredInput('target-branch'),
         maxPullRequests: Number(getRequiredInput('max-pull-requests')),
         maxWaitMinutes: Number(getRequiredInput('max-wait-minutes')),

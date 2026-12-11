@@ -177,7 +177,7 @@ export async function openPullRequest({
         repo,
         head,
         base,
-        title: pullRequestTitle || `Deploy train ${head}`,
+        title: pullRequestTitle,
         body,
     });
 
