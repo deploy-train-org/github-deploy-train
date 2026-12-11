@@ -1,4 +1,4 @@
-name: qa-depart-deploy-train
+name: QA Depart Deploy Train
 
 concurrency:
   group: qa-depart-deploy-train-${{ github.event.pull_request.number }}
@@ -16,6 +16,7 @@ on:
 
 jobs:
   depart-deploy-train:
+    name: Depart Deploy Train
     if: contains(github.event.pull_request.labels.*.name, 'Ready To Deploy Train')
     permissions:
       contents: write
