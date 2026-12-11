@@ -1,3 +1,6 @@
+
+import * as github from '@actions/github';
+
 import {
     closeTrain,
     createMergedBranch,
@@ -7,7 +10,7 @@ import {
     openPullRequest,
 } from './github.mjs';
 
-export default async function departDeployTrain ({
+export default async function departDeployTrain({
     token,
     label,
     targetBranch,
@@ -16,6 +19,8 @@ export default async function departDeployTrain ({
     maxWaitMinutes,
     log,
 }) {
+
+
     const {
         pullRequests,
         reason,
@@ -118,13 +123,11 @@ async function waitForPullRequests({
 }
 
 function sleep(milliseconds) {
-    return new Promise((resolve) => setTimeout(resolve, milliseconds));
+    return new Promise(resolve => setTimeout(resolve, milliseconds));
 }
 
 async function boardPullRequests({
     token,
-    owner,
-    repo,
     targetBranch,
     pullRequestTitle,
     pullRequests,
@@ -135,8 +138,6 @@ async function boardPullRequests({
 
         await enableAutoMergePullRequest({
             token,
-            owner,
-            repo,
             pullRequestNodeId: pullRequest.nodeId,
         });
 
@@ -156,7 +157,7 @@ async function boardPullRequests({
     log(`Branch ${branch} created with ${pullRequests.length} PRs`);
 
     const pullRequestBody = pullRequests
-        .map((pullRequest) => `- #${pullRequest.number} ${pullRequest.title}`)
+        .map(pullRequest => `- #${pullRequest.number} ${pullRequest.title}`)
         .join('\n');
 
     const openedPullRequest = await openPullRequest({
@@ -169,15 +170,13 @@ async function boardPullRequests({
 
     await enableAutoMergePullRequest({
         token,
-        owner,
-        repo,
         pullRequestNodeId: openedPullRequest.nodeId,
     });
 
-    log(`PR opened: ${openedPullRequest.pullRequestUrl}`);
+    log(`PR opened: ${openedPullRequest.url}`);
 
     return {
         branch,
-        pullRequestUrl: openedPullRequest.pullRequestUrl,
+        pullRequestUrl: openedPullRequest.url,
     };
 }
