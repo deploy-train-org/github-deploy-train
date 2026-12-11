@@ -32,11 +32,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build
-        run: npm run build
-
-      - name: Check dist is up to date
-        run: git diff --exit-code -- dist ../uncouple-train-station/dist
+      - name: Check syntax
+        run: |
+          for file in src/*.js src/*.mjs; do
+            node --check "$file"
+          done
 
   uncouple:
     needs: validate
@@ -52,6 +52,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Setup node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: .github/actions/deploy-train-station/package-lock.json
+
+      - name: Install dependencies
+        working-directory: .github/actions/deploy-train-station
+        run: npm ci
 
       - name: Uncouple failed train
         uses: ./.github/actions/uncouple-train-station

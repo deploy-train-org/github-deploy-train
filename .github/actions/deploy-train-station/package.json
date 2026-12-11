@@ -2,14 +2,8 @@
   "name": "deploy-train-station",
   "private": true,
   "type": "module",
-  "scripts": {
-    "build": "ncc build src/index.js -o dist && ncc build src/uncouple.js -o ../uncouple-train-station/dist"
-  },
   "dependencies": {
     "@actions/core": "^3.0.1",
     "@actions/github": "^9.1.1"
-  },
-  "devDependencies": {
-    "@vercel/ncc": "^0.45.0"
   }
 }
