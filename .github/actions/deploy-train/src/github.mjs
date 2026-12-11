@@ -262,7 +262,7 @@ export async function enableAutoMergePullRequest({
 
 function fromPullRequest (pullRequest) {
     return {
-        nodeId: pullRequest.id,
+        nodeId: pullRequest.node_id,
         number: pullRequest.number,
         title: pullRequest.title,
         url: pullRequest.url,
