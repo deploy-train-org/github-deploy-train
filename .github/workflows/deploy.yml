@@ -6,7 +6,6 @@ on:
       - main
       - qa
   merge_group:
-  workflow_dispatch:
 
 concurrency:
   group: deploy-validate
@@ -15,7 +14,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     permissions:
       contents: read
