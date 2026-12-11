@@ -272,7 +272,7 @@ function toPullRequest(node) {
     };
 }
 
-async function enableAutoMergePullRequest{({
+async function enableAutoMergePullRequest({
     token,
     owner,
     repo,
