@@ -171,7 +171,7 @@ async function boardPullRequests({
         token,
         owner,
         repo,
-        pullRequestNodeId: openedPullRequest.pullRequestNodeId,
+        pullRequestNodeId: openedPullRequest.nodeId,
     });
 
     log(`PR opened: ${openedPullRequest.pullRequestUrl}`);
