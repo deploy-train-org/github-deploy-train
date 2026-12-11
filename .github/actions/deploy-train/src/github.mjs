@@ -141,52 +141,6 @@ export async function createMergedBranch({
     return name;
 }
 
-export async function mergePullRequest({
-    token,
-    pullRequestId,
-    number,
-}) {
-    const {
-        owner,
-        repo,
-    } = github.context.repo;
-    const octokit = github.getOctokit(token);
-    const status = await getMergeStateStatus({
-        octokit,
-        pullRequestId,
-    });
-
-    if (isMergeable(status)) {
-        const hasQueue = await hasMergeQueue({
-            octokit,
-            number,
-        });
-
-        if (hasQueue) {
-            await enableAutoMerge({
-                octokit,
-                pullRequestId,
-            });
-
-            return;
-        }
-
-        await octokit.rest.pulls.merge({
-            owner,
-            repo,
-            pull_number: number,
-            merge_method: 'merge',
-        });
-
-        return;
-    }
-
-    await enableAutoMerge({
-        octokit,
-        pullRequestId,
-    });
-}
-
 export async function openPullRequest({
     token,
     head,
@@ -212,10 +166,11 @@ export async function openPullRequest({
         body,
     });
 
-    await mergePullRequest({
+    await enableAutoMergePullRequest({
         token,
-        pullRequestId: pullRequest.node_id,
-        number: pullRequest.number,
+        owner,
+        repo,
+        pullRequestId: pullRequest.id,
     });
 
     return pullRequest.html_url;
@@ -317,13 +272,19 @@ function toPullRequest(node) {
     };
 }
 
-async function enableAutoMerge({
-    octokit,
+async function enableAutoMergePullRequest{({
+    token,
+    owner,
+    repo,
     pullRequestId,
 }) {
+    const octokit = github.getOctokit(token);
+
     await octokit.graphql(
         enableAutoMergeMutation,
         {
+            owner,
+            repo,
             pullRequestId,
         },
     );
