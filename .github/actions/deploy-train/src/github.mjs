@@ -76,7 +76,7 @@ async function findPullRequestByNumber ({
         pull_number: pullRequestNumber,
     });
 
-    return pullRequest;
+    return fromPullRequest(pullRequest);
 }
 
 function createMergedBranchName(base, pullRequests) {
@@ -130,7 +130,7 @@ export async function createMergedBranch({
             repo,
             ref: `heads/${name}`,
         });
-
+            
         throw error;
     }
 
@@ -142,16 +142,13 @@ export async function openPullRequest({
     head,
     base,
     pullRequestTitle,
-    pullRequests,
+    pullRequestBody,
 }) {
     const {
         owner,
         repo,
     } = github.context.repo;
     const octokit = github.getOctokit(token);
-    const body = pullRequests
-        .map((pullRequest) => `- #${pullRequest.number} ${pullRequest.title}`)
-        .join('\n');
 
     const { data: pullRequest } = await octokit.rest.pulls.create({
         owner,
@@ -159,17 +156,10 @@ export async function openPullRequest({
         head,
         base,
         title: pullRequestTitle,
-        body,
+        body: pullRequestBody,
     });
 
-    await enableAutoMergePullRequest({
-        token,
-        owner,
-        repo,
-        pullRequestId: pullRequest.id,
-    });
-
-    return pullRequest.html_url;
+    return fromPullRequest(pullRequest);
 }
 
 export async function getPullRequests({
@@ -256,7 +246,7 @@ export async function enableAutoMergePullRequest({
     token,
     owner,
     repo,
-    pullRequestId,
+    pullRequestNodeId,
 }) {
     const octokit = github.getOctokit(token);
 
@@ -265,7 +255,19 @@ export async function enableAutoMergePullRequest({
         {
             owner,
             repo,
-            pullRequestId,
+            pullRequestNodeId,
         },
     );
+}
+
+function fromPullRequest (pullRequest) {
+    return {
+        nodeId: pullRequest.id,
+        number: pullRequest.number,
+        title: pullRequest.title,
+        url: pullRequest.url,
+        sha: pullRequest.sha,
+        mergeable: pullRequest.mergeable,
+        hasAutoMerge: pullRequest.hasAutoMerge,
+    };
 }

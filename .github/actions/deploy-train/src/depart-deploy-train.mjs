@@ -137,7 +137,7 @@ async function boardPullRequests({
             token,
             owner,
             repo,
-            pullRequestId: pullRequest.id,
+            pullRequestNodeId: pullRequest.nodeId,
         });
 
         log(`No train needed for #${pullRequest.number}`);
@@ -155,18 +155,29 @@ async function boardPullRequests({
 
     log(`Branch ${branch} created with ${pullRequests.length} PRs`);
 
-    const pullRequestUrl = await openPullRequest({
+    const pullRequestBody = pullRequests
+        .map((pullRequest) => `- #${pullRequest.number} ${pullRequest.title}`)
+        .join('\n');
+
+    const openedPullRequest = await openPullRequest({
         token,
         head: branch,
         base: targetBranch,
         pullRequestTitle,
-        pullRequests,
+        pullRequestBody,
     });
 
-    log(`PR opened: ${pullRequestUrl}`);
+    await enableAutoMergePullRequest({
+        token,
+        owner,
+        repo,
+        pullRequestNodeId: openedPullRequest.pullRequestNodeId,
+    });
+
+    log(`PR opened: ${openedPullRequest.pullRequestUrl}`);
 
     return {
         branch,
-        pullRequestUrl,
+        pullRequestUrl: openedPullRequest.pullRequestUrl,
     };
 }

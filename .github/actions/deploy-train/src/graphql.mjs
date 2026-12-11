@@ -41,11 +41,11 @@ export const mergeStateStatusQuery = `
 
 export const enableAutoMergeMutation = `
     mutation(
-        $pullRequestId: ID!
+        $pullRequestNodeId: ID!
     ) {
         enablePullRequestAutoMerge(
             input: {
-                pullRequestId: $pullRequestId
+                pullRequestId: $pullRequestNodeId
                 mergeMethod: MERGE
             }
         ) {
