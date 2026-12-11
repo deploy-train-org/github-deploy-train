@@ -32493,19 +32493,6 @@ function getRequiredInput(name) {
 }
 
 async function run() {
-    const failedBranch = _actions_core__WEBPACK_IMPORTED_MODULE_0__/* .getInput */ .V4('failed-train-branch');
-
-    if (failedBranch) {
-        await (0,_train_mjs__WEBPACK_IMPORTED_MODULE_1__/* .bisectTrain */ .h)({
-            token: getRequiredInput('token'),
-            target: getRequiredInput('target-branch'),
-            failedBranch,
-            log: _actions_core__WEBPACK_IMPORTED_MODULE_0__/* .info */ .pq,
-        });
-
-        return;
-    }
-
     const {
         pullRequests,
         branch,
@@ -32556,9 +32543,10 @@ __webpack_async_result__();
 
 // EXPORTS
 __nccwpck_require__.d(__webpack_exports__, {
-  h: () => (/* binding */ bisectTrain),
   w: () => (/* binding */ prepareTrainDeparture)
 });
+
+// UNUSED EXPORTS: uncoupleTrain
 
 // EXTERNAL MODULE: external "fs"
 var external_fs_ = __nccwpck_require__(9896);
@@ -37796,22 +37784,22 @@ async function openPullRequest({
     return pullRequest.html_url;
 }
 
-function getTrainNumbers(branch) {
+function github_getTrainNumbers(branch) {
     return branch
         .slice(trainBranchPrefix.length)
         .split('-')
         .map(Number);
 }
 
-async function getPullRequests({
+async function github_getPullRequests({
     token,
     numbers,
 }) {
     const {
         owner,
         repo,
-    } = github_context.repo;
-    const octokit = getOctokit(token);
+    } = github.context.repo;
+    const octokit = github.getOctokit(token);
     const pullRequests = [];
 
     for (const number of numbers) {
@@ -37836,7 +37824,7 @@ async function getPullRequests({
     return pullRequests.filter((pullRequest) => pullRequest.isOpen);
 }
 
-async function closeTrain({
+async function github_closeTrain({
     token,
     branch,
     comment,
@@ -37844,8 +37832,8 @@ async function closeTrain({
     const {
         owner,
         repo,
-    } = github_context.repo;
-    const octokit = getOctokit(token);
+    } = github.context.repo;
+    const octokit = github.getOctokit(token);
 
     const { data: openPullRequests } = await octokit.rest.pulls.list({
         owner,
@@ -37959,7 +37947,7 @@ async function listNumbersOnOpenTrains({
     return openPullRequests
         .map((pullRequest) => pullRequest.head.ref)
         .filter((branch) => branch.startsWith(trainBranchPrefix))
-        .flatMap((branch) => getTrainNumbers(branch));
+        .flatMap((branch) => github_getTrainNumbers(branch));
 }
 
 ;// CONCATENATED MODULE: ./src/train.mjs
@@ -38020,7 +38008,7 @@ async function prepareTrainDeparture({
     };
 }
 
-async function bisectTrain({
+async function uncoupleTrain({
     token,
     target,
     failedBranch,
@@ -38029,7 +38017,7 @@ async function bisectTrain({
     const numbers = getTrainNumbers(failedBranch);
 
     if (numbers.length < 2) {
-        log(`${failedBranch} has less than 2 PRs, nothing to bisect`);
+        log(`${failedBranch} has less than 2 PRs, nothing to uncouple`);
 
         return;
     }
@@ -38049,11 +38037,11 @@ async function bisectTrain({
     const closed = await closeTrain({
         token,
         branch: failedBranch,
-        comment: `Validate failed, bisecting into ${halves.map((half) => half.map((pullRequest) => `#${pullRequest.number}`).join(' ')).join(' and ')}`,
+        comment: `Validate failed, uncoupling into ${halves.map((half) => half.map((pullRequest) => `#${pullRequest.number}`).join(' ')).join(' and ')}`,
     });
 
     if (!closed) {
-        log(`No open PR for ${failedBranch}, nothing to bisect`);
+        log(`No open PR for ${failedBranch}, nothing to uncouple`);
 
         return;
     }

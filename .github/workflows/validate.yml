@@ -36,4 +36,26 @@ jobs:
         run: npm run build
 
       - name: Check dist is up to date
-        run: git diff --exit-code -- dist
+        run: git diff --exit-code -- dist ../uncouple-train-station/dist
+
+  uncouple:
+    needs: validate
+    if: failure() && startsWith(github.head_ref, 'deploy-train/prs-')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-train-station
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Uncouple failed train
+        uses: ./.github/actions/uncouple-train-station
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          target-branch: main
+          failed-train-branch: ${{ github.head_ref }}
