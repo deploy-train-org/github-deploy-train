@@ -38,6 +38,14 @@ jobs:
             node --check "$file"
           done
 
+      - name: Check conflict example
+        working-directory: .
+        run: |
+          if [ -f examples/conflict-a.md ] && [ -f examples/conflict-b.md ]; then
+            echo "conflict-a and conflict-b cannot coexist"
+            exit 1
+          fi
+
   decouple:
     needs: validate
     if: failure() && startsWith(github.head_ref, 'deploy-train/prs-')
