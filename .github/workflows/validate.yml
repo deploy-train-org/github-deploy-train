@@ -7,6 +7,10 @@ on:
       - qa
   merge_group:
 
+concurrency:
+  group: validate-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+  
 jobs:
   validate:
     if: github.event_name == 'pull_request'

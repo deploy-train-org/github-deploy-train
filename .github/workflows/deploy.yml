@@ -7,6 +7,10 @@ on:
       - qa
   merge_group:
 
+concurrency:
+  group: deploy-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
 jobs:
   deploy:
     if: github.event_name == 'merge_group'
