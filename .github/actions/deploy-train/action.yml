@@ -1,4 +1,4 @@
-name: deploy-train-station
+name: deploy-train
 description: Departs deploy trains from labeled PRs and decouples a failed train into two smaller trains
 
 inputs:

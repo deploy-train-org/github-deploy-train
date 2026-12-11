@@ -36,14 +36,14 @@ jobs:
         with:
           node-version: 20
           cache: npm
-          cache-dependency-path: .github/actions/deploy-train-station/package-lock.json
+          cache-dependency-path: .github/actions/deploy-train/package-lock.json
 
       - name: Install dependencies
-        working-directory: .github/actions/deploy-train-station
+        working-directory: .github/actions/deploy-train
         run: npm ci
 
-      - name: Decouple failed train
-        uses: ./.github/actions/deploy-train-station
+      - name: Decouple Failed Train
+        uses: ./.github/actions/deploy-train
         with:
           mode: decouple
           token: ${{ secrets.token }}
