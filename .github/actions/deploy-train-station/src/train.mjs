@@ -1,7 +1,10 @@
 import {
+    closeTrain,
     createMergedBranch,
-    mergePullRequest,
+    getPullRequests,
+    getTrainNumbers,
     listOpenPullRequests,
+    mergePullRequest,
     openPullRequest,
 } from './github.mjs';
 
@@ -43,6 +46,79 @@ export async function prepareTrainDeparture({
 
     log(`Departing, ${reason}`);
 
+    const {
+        branch,
+        pullRequestUrl,
+    } = await boardPullRequests({
+        token,
+        target,
+        pullRequests,
+        log,
+    });
+
+    return {
+        pullRequests,
+        branch,
+        pullRequestUrl,
+    };
+}
+
+export async function bisectTrain({
+    token,
+    target,
+    failedBranch,
+    log,
+}) {
+    const numbers = getTrainNumbers(failedBranch);
+
+    if (numbers.length < 2) {
+        log(`${failedBranch} has less than 2 PRs, nothing to bisect`);
+
+        return;
+    }
+
+    const pullRequests = (await getPullRequests({
+        token,
+        numbers,
+    }))
+        .sort((first, second) => first.number - second.number);
+
+    const middle = Math.ceil(pullRequests.length / 2);
+    const halves = [
+        pullRequests.slice(0, middle),
+        pullRequests.slice(middle),
+    ];
+
+    const closed = await closeTrain({
+        token,
+        branch: failedBranch,
+        comment: `Validate failed, bisecting into ${halves.map((half) => half.map((pullRequest) => `#${pullRequest.number}`).join(' ')).join(' and ')}`,
+    });
+
+    if (!closed) {
+        log(`No open PR for ${failedBranch}, nothing to bisect`);
+
+        return;
+    }
+
+    for (const half of halves.filter((pullRequests) => pullRequests.length > 0)) {
+        log(`Boarding ${half.map((pullRequest) => `#${pullRequest.number}`).join(' ')}`);
+
+        await boardPullRequests({
+            token,
+            target,
+            pullRequests: half,
+            log,
+        });
+    }
+}
+
+async function boardPullRequests({
+    token,
+    target,
+    pullRequests,
+    log,
+}) {
     if (pullRequests.length === 1) {
         const [pullRequest] = pullRequests;
 
@@ -55,7 +131,6 @@ export async function prepareTrainDeparture({
         log(`#${pullRequest.number} ${outcome}, no train needed`);
 
         return {
-            pullRequests,
             pullRequestUrl: pullRequest.url,
         };
     }
@@ -78,7 +153,6 @@ export async function prepareTrainDeparture({
     log(`PR opened: ${pullRequestUrl}`);
 
     return {
-        pullRequests,
         branch,
         pullRequestUrl,
     };

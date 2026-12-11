@@ -1,0 +1,31 @@
+name: bisect-train
+
+on:
+  workflow_run:
+    workflows:
+      - validate
+    types:
+      - completed
+
+concurrency:
+  group: deploy-train-station
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  bisect:
+    if: github.event.workflow_run.conclusion == 'failure' && startsWith(github.event.workflow_run.head_branch, 'deploy-train/prs-')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Bisect failed train
+        uses: ./.github/actions/deploy-train-station
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          target-branch: main
+          failed-train-branch: ${{ github.event.workflow_run.head_branch }}

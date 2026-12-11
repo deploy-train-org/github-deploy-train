@@ -150,6 +150,93 @@ export async function openPullRequest({
     return pullRequest.html_url;
 }
 
+export function getTrainNumbers(branch) {
+    return branch
+        .slice(trainBranchPrefix.length)
+        .split('-')
+        .map(Number);
+}
+
+export async function getPullRequests({
+    token,
+    numbers,
+}) {
+    const {
+        owner,
+        repo,
+    } = github.context.repo;
+    const octokit = github.getOctokit(token);
+    const pullRequests = [];
+
+    for (const number of numbers) {
+        const { data } = await octokit.rest.pulls.get({
+            owner,
+            repo,
+            pull_number: number,
+        });
+
+        pullRequests.push({
+            id: data.node_id,
+            number: data.number,
+            title: data.title,
+            url: data.html_url,
+            branch: data.head.ref,
+            sha: data.head.sha,
+            hasAutoMerge: data.auto_merge !== null,
+            isOpen: data.state === 'open',
+        });
+    }
+
+    return pullRequests.filter((pullRequest) => pullRequest.isOpen);
+}
+
+export async function closeTrain({
+    token,
+    branch,
+    comment,
+}) {
+    const {
+        owner,
+        repo,
+    } = github.context.repo;
+    const octokit = github.getOctokit(token);
+
+    const { data: openPullRequests } = await octokit.rest.pulls.list({
+        owner,
+        repo,
+        state: 'open',
+        head: `${owner}:${branch}`,
+    });
+
+    if (openPullRequests.length === 0) {
+        return false;
+    }
+
+    for (const pullRequest of openPullRequests) {
+        await octokit.rest.issues.createComment({
+            owner,
+            repo,
+            issue_number: pullRequest.number,
+            body: comment,
+        });
+
+        await octokit.rest.pulls.update({
+            owner,
+            repo,
+            pull_number: pullRequest.number,
+            state: 'closed',
+        });
+    }
+
+    await octokit.rest.git.deleteRef({
+        owner,
+        repo,
+        ref: `heads/${branch}`,
+    });
+
+    return true;
+}
+
 function toPullRequest(node) {
     return {
         id: node.id,
@@ -226,5 +313,5 @@ async function listNumbersOnOpenTrains({
     return openPullRequests
         .map((pullRequest) => pullRequest.head.ref)
         .filter((branch) => branch.startsWith(trainBranchPrefix))
-        .flatMap((branch) => branch.slice(trainBranchPrefix.length).split('-').map(Number));
+        .flatMap((branch) => getTrainNumbers(branch));
 }
