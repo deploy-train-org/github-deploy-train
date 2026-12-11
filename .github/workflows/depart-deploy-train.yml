@@ -7,6 +7,11 @@ on:
         description: Target branch of the PRs opened from the deploy train branches
         type: string
         required: true
+      pull-request-title:
+        description: Title of the PR opened from the deploy train branch, empty uses the default title
+        type: string
+        required: false
+        default: ''
       max-pull-requests:
         description: Maximum number of PRs on the deploy train, it departs as soon as it is reached
         type: number
@@ -54,5 +59,6 @@ jobs:
           mode: depart
           token: ${{ secrets.token }}
           target-branch: ${{ inputs.target-branch }}
+          pull-request-title: ${{ inputs.pull-request-title }}
           max-pull-requests: ${{ inputs.max-pull-requests }}
           max-wait-minutes: ${{ inputs.max-wait-minutes }}

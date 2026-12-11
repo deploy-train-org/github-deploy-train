@@ -16,6 +16,7 @@ jobs:
     uses: ./.github/workflows/depart-deploy-train.yml
     with:
       target-branch: production
+      pull-request-title: Deploy Train To Main
       max-pull-requests: 2
       max-wait-minutes: 2
     secrets:
