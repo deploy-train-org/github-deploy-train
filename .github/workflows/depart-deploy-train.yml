@@ -8,10 +8,9 @@ on:
         type: string
         required: true
       pull-request-title:
-        description: Title of the PR opened from the deploy train branch, empty uses the default title
+        description: Title of the PR opened from the deploy train branch
         type: string
-        required: false
-        default: ''
+        required: true
       max-pull-requests:
         description: Maximum number of PRs on the deploy train, it departs as soon as it is reached
         type: number
