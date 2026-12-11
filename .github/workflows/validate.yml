@@ -68,6 +68,6 @@ jobs:
         uses: ./.github/actions/deploy-train-station
         with:
           mode: decouple
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.DEPLOY_TRAIN_TOKEN }}
           target-branch: main
           failed-train-branch: ${{ github.head_ref }}

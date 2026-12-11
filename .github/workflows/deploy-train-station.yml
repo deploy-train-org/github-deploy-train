@@ -37,7 +37,7 @@ jobs:
         uses: ./.github/actions/deploy-train-station
         with:
           mode: depart
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.DEPLOY_TRAIN_TOKEN }}
           target-branch: main
           max-pull-requests: 2
           max-wait-minutes: 2
