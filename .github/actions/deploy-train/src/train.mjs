@@ -3,7 +3,7 @@ import {
     createMergedBranch,
     getPullRequests,
     getTrainNumbers,
-    listOpenPullRequests,
+    listEligiblePullRequests,
     mergePullRequest,
     openPullRequest,
 } from './github.mjs';
@@ -179,13 +179,12 @@ async function waitForPullRequests({
     startedAt = Date.now(),
     log,
 }) {
-    const pullRequests = (await listOpenPullRequests({
+    const pullRequests = await listEligiblePullRequests({
         token,
         label,
         targetBranch,
-    }))
-        .sort((first, second) => first.number - second.number)
-        .slice(0, maxPullRequests);
+        maxPullRequests,
+    });
 
     if (pullRequests.length === 0) {
         return {

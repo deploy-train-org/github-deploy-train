@@ -1,11 +1,12 @@
 export const searchPullRequestsQuery = `
     query(
         $search: String!
+        $maxPullRequests: Int!
     ) {
         search(
             query: $search
             type: ISSUE
-            first: 100
+            first: $maxPullRequests
         ) {
             nodes {
                 ... on PullRequest {

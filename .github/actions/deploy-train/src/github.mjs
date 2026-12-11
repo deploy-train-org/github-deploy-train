@@ -5,15 +5,13 @@ import {
     searchPullRequestsQuery,
 } from './graphql.mjs';
 
-export async function listOpenPullRequests({
+export async function listEligiblePullRequests ({
     token,
     label,
     targetBranch,
+    maxPullRequests,
 }) {
-    const {
-        owner,
-        repo,
-    } = github.context.repo;
+    const { owner, repo } = github.context.repo;
     const octokit = github.getOctokit(token);
 
     const search = [
@@ -27,36 +25,70 @@ export async function listOpenPullRequests({
         `label:"${label}"`,
     ].join(' ');
 
-    const { search: page } = await octokit.graphql(
-        searchPullRequestsQuery,
-        {
-            search,
-        },
-    );
-
-    const numbersOnTrains = await listNumbersOnOpenTrains({
-        octokit,
+    const { data } = await octokit.rest.search.issuesAndPullRequests({
+        q: search,
+        per_page: 100,
     });
 
-    const candidates = page.nodes
-        .map(toPullRequest)
-        .filter((pullRequest) => !pullRequest.hasAutoMerge)
-        .filter((pullRequest) => !numbersOnTrains.includes(pullRequest.number));
+    const pullRequestNumbers = data.items.map(item => item.number);
 
+    const pullRequests = await findPullRequestByNumbers({
+        token,
+        owner,
+        repo,
+        pullRequestNumbers,
+    });
+
+    return pullRequests
+        .filter(pullRequest => pullRequest.mergeable)
+        .slice(0, maxPullRequests);
+}
+
+async function findPullRequestByNumbers ({
+    token,
+    owner,
+    repo,
+    pullRequestNumbers,
+}) {
     const pullRequests = [];
 
-    for (const pullRequest of candidates) {
-        const status = await getMergeStateStatus({
-            octokit,
-            pullRequestId: pullRequest.id,
+    for (const pullRequestNumber of pullRequestNumbers) {
+        const pullRequest = await findPullRequestByNumber({
+            token,
+            owner,
+            repo,
+            pullRequestNumber,
         });
 
-        if (isMergeable(status)) {
-            pullRequests.push(pullRequest);
-        }
+        pullRequests.push(pullRequest);
     }
 
     return pullRequests;
+}
+
+async function findPullRequestByNumber ({
+    token,
+    owner,
+    repo,
+    pullRequestNumber,
+}) {
+    const octokit = github.getOctokit(token);
+
+    const { data: pullRequest } = await octokit.rest.pulls.get({
+        owner,
+        repo,
+        pull_number: pullRequestNumber,
+    });
+
+    return pullRequest;
+}
+
+function createMergedBranchName(base, pullRequests) {
+    const numbers = pullRequests
+        .map((pullRequest) => pullRequest.number)
+        .sort((first, second) => first - second);
+
+    return `deploy-train-to-${base}/prs-${numbers.join('-')}`;
 }
 
 export async function createMergedBranch({
@@ -68,17 +100,16 @@ export async function createMergedBranch({
         owner,
         repo,
     } = github.context.repo;
-    const numbers = pullRequests
-        .map((pullRequest) => pullRequest.number)
-        .sort((first, second) => first - second);
-    const name = `${trainBranchPrefix}${numbers.join('-')}`;
+    
     const octokit = github.getOctokit(token);
-
+    
     const { data: baseRef } = await octokit.rest.git.getRef({
         owner,
         repo,
         ref: `heads/${base}`,
     });
+
+    const name = createMergedBranchName(base, pullRequests);
 
     await octokit.rest.git.createRef({
         owner,
@@ -190,13 +221,6 @@ export async function openPullRequest({
     return pullRequest.html_url;
 }
 
-export function getTrainNumbers(branch) {
-    return branch
-        .slice(trainBranchPrefix.length)
-        .split('-')
-        .map(Number);
-}
-
 export async function getPullRequests({
     token,
     numbers,
@@ -293,38 +317,6 @@ function toPullRequest(node) {
     };
 }
 
-const mergeStateStatusAttempts = 5;
-const mergeStateStatusIntervalMilliseconds = 2 * 1000;
-
-function sleep(milliseconds) {
-    return new Promise((resolve) => setTimeout(resolve, milliseconds));
-}
-
-async function getMergeStateStatus({
-    octokit,
-    pullRequestId,
-    attemptsLeft = mergeStateStatusAttempts,
-}) {
-    const { node } = await octokit.graphql(
-        mergeStateStatusQuery,
-        {
-            pullRequestId,
-        },
-    );
-
-    if (node.mergeStateStatus !== 'UNKNOWN' || attemptsLeft <= 1) {
-        return node.mergeStateStatus;
-    }
-
-    await sleep(mergeStateStatusIntervalMilliseconds);
-
-    return getMergeStateStatus({
-        octokit,
-        pullRequestId,
-        attemptsLeft: attemptsLeft - 1,
-    });
-}
-
 async function enableAutoMerge({
     octokit,
     pullRequestId,
@@ -359,27 +351,4 @@ async function hasMergeQueue({
     });
 
     return rules.some((rule) => rule.type === 'merge_queue');
-}
-
-const trainBranchPrefix = 'deploy-train/prs-';
-
-async function listNumbersOnOpenTrains({
-    octokit,
-}) {
-    const {
-        owner,
-        repo,
-    } = github.context.repo;
-
-    const { data: openPullRequests } = await octokit.rest.pulls.list({
-        owner,
-        repo,
-        state: 'open',
-        per_page: 100,
-    });
-
-    return openPullRequests
-        .map((pullRequest) => pullRequest.head.ref)
-        .filter((branch) => branch.startsWith(trainBranchPrefix))
-        .flatMap((branch) => getTrainNumbers(branch));
 }
