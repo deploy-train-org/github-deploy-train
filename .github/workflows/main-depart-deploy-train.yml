@@ -5,7 +5,7 @@ on:
     types:
       - labeled
     branches:
-      - production
+      - main
 
 jobs:
   depart-deploy-train:
@@ -15,7 +15,7 @@ jobs:
       pull-requests: write
     uses: ./.github/workflows/depart-deploy-train.yml
     with:
-      target-branch: production
+      target-branch: main
       pull-request-title: Deploy Train To Main
       max-pull-requests: 2
       max-wait-minutes: 2
