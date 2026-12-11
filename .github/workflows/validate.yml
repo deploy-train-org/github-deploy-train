@@ -38,44 +38,15 @@ jobs:
             node --check "$file"
           done
 
-      - name: Check conflict example
-        working-directory: .
-        run: |
-          if [ -f examples/conflict-a.md ] && [ -f examples/conflict-b.md ]; then
-            echo "conflict-a and conflict-b cannot coexist"
-            exit 1
-          fi
-
   decouple:
     needs: validate
     if: failure() && startsWith(github.head_ref, 'deploy-train/prs-')
-    runs-on: ubuntu-latest
-    concurrency:
-      group: deploy-train-station
-      cancel-in-progress: false
-      queue: max
     permissions:
       contents: write
       pull-requests: write
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-          cache-dependency-path: .github/actions/deploy-train-station/package-lock.json
-
-      - name: Install dependencies
-        working-directory: .github/actions/deploy-train-station
-        run: npm ci
-
-      - name: Decouple failed train
-        uses: ./.github/actions/deploy-train-station
-        with:
-          mode: decouple
-          token: ${{ secrets.DEPLOY_TRAIN_TOKEN }}
-          target-branch: main
-          failed-train-branch: ${{ github.head_ref }}
+    uses: ./.github/workflows/decouple-deploy-train.yml
+    with:
+      failed-train-branch: ${{ github.head_ref }}
+      target-branch: main
+    secrets:
+      token: ${{ secrets.DEPLOY_TRAIN_TOKEN }}

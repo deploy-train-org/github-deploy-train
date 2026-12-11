@@ -1,0 +1,51 @@
+name: decouple-deploy-train
+
+on:
+  workflow_call:
+    inputs:
+      failed-train-branch:
+        description: Branch of the train whose validate failed
+        type: string
+        required: true
+      target-branch:
+        description: Target branch of the PRs opened for the new trains
+        type: string
+        required: true
+    secrets:
+      token:
+        description: Personal access token with read and write on contents, pull requests and workflows
+        required: true
+
+concurrency:
+  group: deploy-train-station
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  decouple:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: .github/actions/deploy-train-station/package-lock.json
+
+      - name: Install dependencies
+        working-directory: .github/actions/deploy-train-station
+        run: npm ci
+
+      - name: Decouple failed train
+        uses: ./.github/actions/deploy-train-station
+        with:
+          mode: decouple
+          token: ${{ secrets.token }}
+          target-branch: ${{ inputs.target-branch }}
+          failed-train-branch: ${{ inputs.failed-train-branch }}

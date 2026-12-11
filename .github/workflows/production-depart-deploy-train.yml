@@ -1,0 +1,23 @@
+name: production-depart-deploy-train
+
+on:
+  pull_request:
+    types:
+      - labeled
+    branches:
+      - production
+  workflow_dispatch:
+
+jobs:
+  depart:
+    if: github.event_name != 'pull_request' || github.event.label.name == 'Ready To Deploy Train'
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/depart-deploy-train.yml
+    with:
+      target-branch: production
+      max-pull-requests: 2
+      max-wait-minutes: 2
+    secrets:
+      token: ${{ secrets.DEPLOY_TRAIN_TOKEN }}

@@ -22,6 +22,7 @@ export async function prepareTrainDeparture({
     } = await waitForPullRequests({
         token,
         label,
+        targetBranch,
         maxPullRequests,
         maxWaitMinutes,
         log,
@@ -167,6 +168,7 @@ function sleep(milliseconds) {
 async function waitForPullRequests({
     token,
     label,
+    targetBranch,
     maxPullRequests,
     maxWaitMinutes,
     startedAt = Date.now(),
@@ -175,6 +177,7 @@ async function waitForPullRequests({
     const pullRequests = (await listOpenPullRequests({
         token,
         label,
+        targetBranch,
     }))
         .sort((first, second) => first.number - second.number)
         .slice(0, maxPullRequests);
@@ -207,6 +210,7 @@ async function waitForPullRequests({
     return waitForPullRequests({
         token,
         label,
+        targetBranch,
         maxPullRequests,
         maxWaitMinutes,
         startedAt,

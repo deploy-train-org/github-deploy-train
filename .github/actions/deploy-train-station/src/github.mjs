@@ -8,6 +8,7 @@ import {
 export async function listOpenPullRequests({
     token,
     label,
+    targetBranch,
 }) {
     const {
         owner,
@@ -19,6 +20,7 @@ export async function listOpenPullRequests({
         `repo:${owner}/${repo}`,
         'is:pr',
         'is:open',
+        `base:${targetBranch}`,
         '-review:required',
         '-review:changes_requested',
         '-is:queued',

@@ -1,0 +1,58 @@
+name: depart-deploy-train
+
+on:
+  workflow_call:
+    inputs:
+      target-branch:
+        description: Target branch of the PRs opened from the deploy train branches
+        type: string
+        required: true
+      max-pull-requests:
+        description: Maximum number of PRs on the deploy train, it departs as soon as it is reached
+        type: number
+        required: false
+        default: 100
+      max-wait-minutes:
+        description: Maximum minutes to wait for more PRs before the deploy train departs with the ones found
+        type: number
+        required: false
+        default: 0
+    secrets:
+      token:
+        description: Personal access token with read and write on contents, pull requests and workflows
+        required: true
+
+concurrency:
+  group: deploy-train-station
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  depart:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: .github/actions/deploy-train-station/package-lock.json
+
+      - name: Install dependencies
+        working-directory: .github/actions/deploy-train-station
+        run: npm ci
+
+      - name: Depart deploy train
+        uses: ./.github/actions/deploy-train-station
+        with:
+          mode: depart
+          token: ${{ secrets.token }}
+          target-branch: ${{ inputs.target-branch }}
+          max-pull-requests: ${{ inputs.max-pull-requests }}
+          max-wait-minutes: ${{ inputs.max-wait-minutes }}

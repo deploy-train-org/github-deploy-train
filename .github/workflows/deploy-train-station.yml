@@ -4,40 +4,20 @@ on:
   pull_request:
     types:
       - labeled
+    branches:
+      - main
   workflow_dispatch:
 
-concurrency:
-  group: deploy-train-station
-  cancel-in-progress: false
-  queue: max
-
 jobs:
-  deploy:
+  depart:
     if: github.event_name != 'pull_request' || github.event.label.name == 'Ready To Deploy Train'
-    runs-on: ubuntu-latest
     permissions:
       contents: write
       pull-requests: write
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup node
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-          cache-dependency-path: .github/actions/deploy-train-station/package-lock.json
-
-      - name: Install dependencies
-        working-directory: .github/actions/deploy-train-station
-        run: npm ci
-
-      - name: Deploy train station
-        uses: ./.github/actions/deploy-train-station
-        with:
-          mode: depart
-          token: ${{ secrets.DEPLOY_TRAIN_TOKEN }}
-          target-branch: main
-          max-pull-requests: 4
-          max-wait-minutes: 2
+    uses: ./.github/workflows/depart-deploy-train.yml
+    with:
+      target-branch: main
+      max-pull-requests: 2
+      max-wait-minutes: 2
+    secrets:
+      token: ${{ secrets.DEPLOY_TRAIN_TOKEN }}
