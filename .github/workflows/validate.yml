@@ -7,11 +7,6 @@ on:
       - qa
   merge_group:
 
-concurrency:
-  group: deploy-validate
-  cancel-in-progress: false
-  queue: max
-
 jobs:
   validate:
     if: github.event_name == 'pull_request'
