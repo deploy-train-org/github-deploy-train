@@ -32479,7 +32479,7 @@ function getIDToken(aud) {
 
 __nccwpck_require__.a(__webpack_module__, async (__webpack_handle_async_dependencies__, __webpack_async_result__) => { try {
 /* harmony import */ var _actions_core__WEBPACK_IMPORTED_MODULE_0__ = __nccwpck_require__(6257);
-/* harmony import */ var _train_mjs__WEBPACK_IMPORTED_MODULE_1__ = __nccwpck_require__(3989);
+/* harmony import */ var _train_mjs__WEBPACK_IMPORTED_MODULE_1__ = __nccwpck_require__(3803);
 
 
 
@@ -32537,7 +32537,7 @@ __webpack_async_result__();
 
 /***/ }),
 
-/***/ 3989:
+/***/ 3803:
 /***/ ((__unused_webpack___webpack_module__, __webpack_exports__, __nccwpck_require__) => {
 
 
@@ -37577,7 +37577,64 @@ function getOctokit(token, options, ...additionalPlugins) {
     return new GitHubWithPlugins(getOctokitOptions(token, options));
 }
 //# sourceMappingURL=github.js.map
+;// CONCATENATED MODULE: ./src/graphql.mjs
+const searchPullRequestsQuery = `
+    query(
+        $search: String!
+    ) {
+        search(
+            query: $search
+            type: ISSUE
+            first: 100
+        ) {
+            nodes {
+                ... on PullRequest {
+                    id
+                    number
+                    title
+                    url
+                    headRefName
+                    headRefOid
+                    autoMergeRequest {
+                        enabledAt
+                    }
+                }
+            }
+        }
+    }
+`;
+
+const mergeStateStatusQuery = `
+    query(
+        $pullRequestId: ID!
+    ) {
+        node(
+            id: $pullRequestId
+        ) {
+            ... on PullRequest {
+                mergeStateStatus
+            }
+        }
+    }
+`;
+
+const enableAutoMergeMutation = `
+    mutation(
+        $pullRequestId: ID!
+    ) {
+        enablePullRequestAutoMerge(
+            input: {
+                pullRequestId: $pullRequestId
+                mergeMethod: MERGE
+            }
+        ) {
+            clientMutationId
+        }
+    }
+`;
+
 ;// CONCATENATED MODULE: ./src/github.mjs
+
 
 
 async function listOpenPullRequests({
@@ -37601,7 +37658,7 @@ async function listOpenPullRequests({
     ].join(' ');
 
     const { search: page } = await octokit.graphql(
-        query,
+        searchPullRequestsQuery,
         {
             search,
         },
@@ -37725,32 +37782,6 @@ async function openPullRequest({
     return pullRequest.html_url;
 }
 
-const query = `
-    query(
-        $search: String!
-    ) {
-        search(
-            query: $search
-            type: ISSUE
-            first: 100
-        ) {
-            nodes {
-                ... on PullRequest {
-                    id
-                    number
-                    title
-                    url
-                    headRefName
-                    headRefOid
-                    autoMergeRequest {
-                        enabledAt
-                    }
-                }
-            }
-        }
-    }
-`;
-
 function toPullRequest(node) {
     return {
         id: node.id,
@@ -37762,35 +37793,6 @@ function toPullRequest(node) {
         hasAutoMerge: node.autoMergeRequest !== null,
     };
 }
-
-const enableAutoMergeMutation = `
-    mutation(
-        $pullRequestId: ID!
-    ) {
-        enablePullRequestAutoMerge(
-            input: {
-                pullRequestId: $pullRequestId
-                mergeMethod: MERGE
-            }
-        ) {
-            clientMutationId
-        }
-    }
-`;
-
-const mergeStateStatusQuery = `
-    query(
-        $pullRequestId: ID!
-    ) {
-        node(
-            id: $pullRequestId
-        ) {
-            ... on PullRequest {
-                mergeStateStatus
-            }
-        }
-    }
-`;
 
 const mergeStateStatusAttempts = 5;
 const mergeStateStatusIntervalMilliseconds = 2 * 1000;

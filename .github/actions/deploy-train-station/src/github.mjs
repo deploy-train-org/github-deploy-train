@@ -1,4 +1,9 @@
 import * as github from '@actions/github';
+import {
+    enableAutoMergeMutation,
+    mergeStateStatusQuery,
+    searchPullRequestsQuery,
+} from './graphql.mjs';
 
 export async function listOpenPullRequests({
     token,
@@ -21,7 +26,7 @@ export async function listOpenPullRequests({
     ].join(' ');
 
     const { search: page } = await octokit.graphql(
-        query,
+        searchPullRequestsQuery,
         {
             search,
         },
@@ -145,32 +150,6 @@ export async function openPullRequest({
     return pullRequest.html_url;
 }
 
-const query = `
-    query(
-        $search: String!
-    ) {
-        search(
-            query: $search
-            type: ISSUE
-            first: 100
-        ) {
-            nodes {
-                ... on PullRequest {
-                    id
-                    number
-                    title
-                    url
-                    headRefName
-                    headRefOid
-                    autoMergeRequest {
-                        enabledAt
-                    }
-                }
-            }
-        }
-    }
-`;
-
 function toPullRequest(node) {
     return {
         id: node.id,
@@ -182,35 +161,6 @@ function toPullRequest(node) {
         hasAutoMerge: node.autoMergeRequest !== null,
     };
 }
-
-const enableAutoMergeMutation = `
-    mutation(
-        $pullRequestId: ID!
-    ) {
-        enablePullRequestAutoMerge(
-            input: {
-                pullRequestId: $pullRequestId
-                mergeMethod: MERGE
-            }
-        ) {
-            clientMutationId
-        }
-    }
-`;
-
-const mergeStateStatusQuery = `
-    query(
-        $pullRequestId: ID!
-    ) {
-        node(
-            id: $pullRequestId
-        ) {
-            ... on PullRequest {
-                mergeStateStatus
-            }
-        }
-    }
-`;
 
 const mergeStateStatusAttempts = 5;
 const mergeStateStatusIntervalMilliseconds = 2 * 1000;
