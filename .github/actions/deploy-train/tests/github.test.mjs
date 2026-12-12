@@ -69,7 +69,7 @@ describe('listEligiblePullRequests', () => {
 
         const result = await gitHub.listEligiblePullRequests({
             label: 'Ready',
-            targetBranch: 'main',
+            baseBranch: 'main',
             maxPullRequests: 1,
         });
 
@@ -100,7 +100,7 @@ describe('listEligiblePullRequests', () => {
 
         const [pullRequest] = await gitHub.listEligiblePullRequests({
             label: 'Ready',
-            targetBranch: 'main',
+            baseBranch: 'main',
             maxPullRequests: 5,
         });
 
@@ -120,12 +120,11 @@ describe('createMergedBranch', () => {
         hasAutoMerge: false,
     }));
 
-    it('creates the branch from the target branch and merges every PR', async () => {
+    it('creates the branch from the base branch and merges every PR', async () => {
         octokit.rest.git.getRef.mockResolvedValue({ data: { object: { sha: 'base-sha' } } });
 
-        const name = await gitHub.createMergedBranch({ targetBranch: 'main', pullRequests });
+        await gitHub.createMergedBranch({ baseBranch: 'main', branch: 'merged', pullRequests });
 
-        expect(name).toBe('deploy-train-to-main/prs-3-7');
         expect(octokit.rest.git.getRef).toHaveBeenCalledWith({
             owner: 'octo',
             repo: 'train',
@@ -134,14 +133,14 @@ describe('createMergedBranch', () => {
         expect(octokit.rest.git.createRef).toHaveBeenCalledWith({
             owner: 'octo',
             repo: 'train',
-            ref: 'refs/heads/deploy-train-to-main/prs-3-7',
+            ref: 'refs/heads/merged',
             sha: 'base-sha',
         });
         expect(octokit.rest.repos.merge).toHaveBeenCalledTimes(2);
         expect(octokit.rest.repos.merge).toHaveBeenNthCalledWith(1, {
             owner: 'octo',
             repo: 'train',
-            base: name,
+            base: 'merged',
             head: 'sha-7',
             commit_message: 'Merge #7 Seven',
         });
@@ -154,13 +153,13 @@ describe('createMergedBranch', () => {
         octokit.rest.repos.merge.mockRejectedValue(error);
 
         await expect(
-            gitHub.createMergedBranch({ targetBranch: 'main', pullRequests }),
+            gitHub.createMergedBranch({ baseBranch: 'main', branch: 'merged', pullRequests }),
         ).rejects.toBe(error);
 
         expect(octokit.rest.git.deleteRef).toHaveBeenCalledWith({
             owner: 'octo',
             repo: 'train',
-            ref: 'heads/deploy-train-to-main/prs-3-7',
+            ref: 'heads/merged',
         });
     });
 });
@@ -171,7 +170,7 @@ describe('openPullRequest', () => {
 
         const result = await gitHub.openPullRequest({
             head: 'train',
-            targetBranch: 'main',
+            baseBranch: 'main',
             pullRequestTitle: 'Train',
             pullRequestBody: 'Body',
         });
@@ -319,30 +318,29 @@ describe('listMergedPullRequests', () => {
     });
 });
 
-describe('closeTrain', () => {
-    it('returns null when no PR is open for the branch', async () => {
+describe('closeOpenPullRequests', () => {
+    it('does nothing when no PR is open for the branch', async () => {
         octokit.rest.pulls.list.mockResolvedValue({ data: [] });
 
-        const result = await gitHub.closeTrain({ branch: 'train', comment: 'Failed' });
+        await gitHub.closeOpenPullRequests({ branch: 'train', comment: 'Failed' });
 
-        expect(result).toBeNull();
         expect(octokit.rest.pulls.list).toHaveBeenCalledWith({
             owner: 'octo',
             repo: 'train',
             state: 'open',
             head: 'octo:train',
         });
-        expect(octokit.rest.git.deleteRef).not.toHaveBeenCalled();
+        expect(octokit.rest.issues.createComment).not.toHaveBeenCalled();
+        expect(octokit.rest.pulls.update).not.toHaveBeenCalled();
     });
 
-    it('comments on and closes each PR, deletes the branch and returns the first title', async () => {
+    it('comments on and closes each PR', async () => {
         octokit.rest.pulls.list.mockResolvedValue({
             data: [rawPullRequest(4), rawPullRequest(5)],
         });
 
-        const result = await gitHub.closeTrain({ branch: 'train', comment: 'Failed' });
+        await gitHub.closeOpenPullRequests({ branch: 'train', comment: 'Failed' });
 
-        expect(result).toBe('Title 4');
         expect(octokit.rest.issues.createComment).toHaveBeenCalledWith({
             owner: 'octo',
             repo: 'train',
@@ -355,6 +353,14 @@ describe('closeTrain', () => {
             pull_number: 4,
             state: 'closed',
         });
+        expect(octokit.rest.git.deleteRef).not.toHaveBeenCalled();
+    });
+});
+
+describe('deleteBranch', () => {
+    it('deletes the branch ref', async () => {
+        await gitHub.deleteBranch('train');
+
         expect(octokit.rest.git.deleteRef).toHaveBeenCalledWith({
             owner: 'octo',
             repo: 'train',

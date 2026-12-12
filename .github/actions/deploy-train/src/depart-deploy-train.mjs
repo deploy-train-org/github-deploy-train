@@ -29,11 +29,11 @@ export default class DepartDeployTrain {
     #label;
 
     /**
-     * Target branch of the PRs.
+     * Base branch of the PRs.
      *
      * @type {string}
      */
-    #targetBranch;
+    #baseBranch;
 
     /**
      * Maximum number of PRs on the train.
@@ -76,7 +76,7 @@ export default class DepartDeployTrain {
      * @param {object} options
      * @param {GitHub} options.github GitHub API client.
      * @param {string} options.label Label that marks a PR as ready.
-     * @param {string} options.targetBranch Target branch of the PRs.
+     * @param {string} options.baseBranch Base branch of the PRs.
      * @param {string} options.pullRequestTitle Title of the train PR.
      * @param {number} options.maxPullRequests Maximum number of PRs on the train.
      * @param {number} options.maxWaitMinutes Maximum minutes to wait for more PRs.
@@ -86,7 +86,7 @@ export default class DepartDeployTrain {
     constructor({
         github,
         label,
-        targetBranch,
+        baseBranch,
         pullRequestTitle,
         maxPullRequests,
         maxWaitMinutes,
@@ -106,13 +106,13 @@ export default class DepartDeployTrain {
 
         this.#github = github;
         this.#label = label;
-        this.#targetBranch = targetBranch;
+        this.#baseBranch = baseBranch;
         this.#maxPullRequests = maxPullRequests;
         this.#maxWaitMinutes = maxWaitMinutes;
         this.#log = log;
         this.#boardDeployTrain = new BoardDeployTrain({
             github,
-            targetBranch,
+            baseBranch,
             pullRequestTitle,
             log,
         });
@@ -164,7 +164,7 @@ export default class DepartDeployTrain {
     async #waitForPullRequests(startedAt) {
         const pullRequests = await this.#github.listEligiblePullRequests({
             label: this.#label,
-            targetBranch: this.#targetBranch,
+            baseBranch: this.#baseBranch,
             maxPullRequests: this.#maxPullRequests,
         });
 

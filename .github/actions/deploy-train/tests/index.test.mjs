@@ -27,7 +27,7 @@ const inputs = {
     token: 'token',
     label: 'Ready',
     'pull-request-title': 'Train',
-    'target-branch': 'main',
+    'base-branch': 'main',
     'max-pull-requests': '5',
     'max-wait-minutes': '2',
     'failed-train-branch': 'failed',
@@ -78,7 +78,7 @@ it('departs and sets every output', async () => {
         github: expect.any(GitHub),
         label: 'Ready',
         pullRequestTitle: 'Train',
-        targetBranch: 'main',
+        baseBranch: 'main',
         maxPullRequests: 5,
         maxWaitMinutes: 2,
         log: core.info,
@@ -105,8 +105,9 @@ it('decouples a failed train', async () => {
 
     expect(DecoupleDeployTrain).toHaveBeenCalledWith({
         github: expect.any(GitHub),
-        targetBranch: 'main',
+        baseBranch: 'main',
         failedTrainBranch: 'failed',
+        pullRequestTitle: 'Train',
         factor: 3,
         log: core.info,
     });

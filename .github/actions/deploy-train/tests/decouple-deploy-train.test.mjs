@@ -18,7 +18,8 @@ function pullRequest(number) {
 
 const github = {
     listMergedPullRequests: jest.fn(),
-    closeTrain: jest.fn(),
+    closeOpenPullRequests: jest.fn(),
+    deleteBranch: jest.fn(),
     createMergedBranch: jest.fn(),
     enableAutoMergePullRequest: jest.fn(),
     openPullRequest: jest.fn(),
@@ -26,8 +27,9 @@ const github = {
 
 const options = {
     github,
-    targetBranch: 'main',
+    baseBranch: 'main',
     failedTrainBranch: 'deploy-train-to-main/prs-1-2-3-4-5',
+    pullRequestTitle: 'Train title',
     factor: 2,
 };
 
@@ -36,8 +38,6 @@ let log;
 beforeEach(() => {
     jest.resetAllMocks();
     log = jest.fn();
-    github.closeTrain.mockResolvedValue('Train title');
-    github.createMergedBranch.mockImplementation(async ({ pullRequests }) => `train-${pullRequests.length}`);
     github.openPullRequest.mockResolvedValue(pullRequest(99));
 });
 
@@ -51,14 +51,15 @@ it('splits the PRs found in the merge commits into the factor number of trains',
         baseBranch: 'main',
         headBranch: 'deploy-train-to-main/prs-1-2-3-4-5',
     });
-    expect(github.closeTrain).toHaveBeenCalledWith({
+    expect(github.closeOpenPullRequests).toHaveBeenCalledWith({
         branch: 'deploy-train-to-main/prs-1-2-3-4-5',
         comment: expect.any(String),
     });
+    expect(github.deleteBranch).toHaveBeenCalledWith('deploy-train-to-main/prs-1-2-3-4-5');
     const groups = github.createMergedBranch.mock.calls.map(([call]) => call.pullRequests.map(item => item.getNumber()));
     expect(groups).toEqual([[1, 2, 3], [4, 5]]);
     expect(github.openPullRequest).toHaveBeenCalledWith(expect.objectContaining({ pullRequestTitle: 'Train title' }));
-    expect(log).toHaveBeenCalledWith('Decoupling deploy-train-to-main/prs-1-2-3-4-5 into 2 trains');
+    expect(log).toHaveBeenCalledWith('Decoupling deploy-train-to-main/prs-1-2-3-4-5');
 });
 
 it('never makes more groups than PRs', async () => {
@@ -69,7 +70,7 @@ it('never makes more groups than PRs', async () => {
 
     expect(github.createMergedBranch).not.toHaveBeenCalled();
     expect(github.enableAutoMergePullRequest).toHaveBeenCalledTimes(2);
-    expect(log).toHaveBeenCalledWith('Decoupling deploy-train-to-main/prs-1-2-3-4-5 into 2 trains');
+    expect(log).toHaveBeenCalledWith('Decoupling deploy-train-to-main/prs-1-2-3-4-5');
 });
 
 it('fails when there are no merged PRs', async () => {
@@ -78,22 +79,13 @@ it('fails when there are no merged PRs', async () => {
 
     await expect(decoupleDeployTrain.decouple())
         .rejects.toThrow('No merged pull requests found on deploy-train-to-main/prs-1-2-3-4-5');
-    expect(github.closeTrain).not.toHaveBeenCalled();
-});
-
-it('fails when the failed train has no open PR', async () => {
-    github.listMergedPullRequests.mockResolvedValue([1, 2].map(pullRequest));
-    github.closeTrain.mockResolvedValue(null);
-    const decoupleDeployTrain = new DecoupleDeployTrain({ ...options, log });
-
-    await expect(decoupleDeployTrain.decouple())
-        .rejects.toThrow('No open pull request found for deploy-train-to-main/prs-1-2-3-4-5');
-    expect(github.createMergedBranch).not.toHaveBeenCalled();
+    expect(github.closeOpenPullRequests).not.toHaveBeenCalled();
 });
 
 it.each([
-    ['targetBranch', '', 'Target branch cannot be blank'],
+    ['baseBranch', '', 'Base branch cannot be blank'],
     ['failedTrainBranch', '', 'Failed train branch cannot be blank'],
+    ['pullRequestTitle', '', 'Pull request title cannot be blank'],
     ['factor', 1, 'Factor must be an integer of at least 2'],
     ['factor', 2.5, 'Factor must be an integer of at least 2'],
     ['factor', NaN, 'Factor must be an integer of at least 2'],

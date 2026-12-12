@@ -12,11 +12,11 @@ export default class DecoupleDeployTrain {
     #github;
 
     /**
-     * Target branch of the train.
+     * Base branch of the train.
      *
      * @type {string}
      */
-    #targetBranch;
+    #baseBranch;
 
     /**
      * Branch of the failed train.
@@ -33,6 +33,13 @@ export default class DecoupleDeployTrain {
     #factor;
 
     /**
+     * Title of the PRs opened for the new trains.
+     *
+     * @type {string}
+     */
+    #pullRequestTitle;
+
+    /**
      * Logs a message.
      *
      * @type {(message: string) => void}
@@ -44,25 +51,31 @@ export default class DecoupleDeployTrain {
      *
      * @param {object} options
      * @param {GitHub} options.github GitHub API client.
-     * @param {string} options.targetBranch Target branch of the train.
+     * @param {string} options.baseBranch Base branch of the train.
      * @param {string} options.failedTrainBranch Branch of the failed train.
+     * @param {string} options.pullRequestTitle Title of the PRs opened for the new trains.
      * @param {number} options.factor Number of trains to split into.
      * @param {(message: string) => void} options.log Logs a message.
-     * @throws {TypeError} When a branch is blank or the factor is not an integer above one.
+     * @throws {TypeError} When a branch or the title is blank or the factor is not an integer above one.
      */
     constructor({
         github,
-        targetBranch,
+        baseBranch,
         failedTrainBranch,
+        pullRequestTitle,
         factor,
         log,
     }) {
-        if (!targetBranch) {
-            throw new TypeError('Target branch cannot be blank');
+        if (!baseBranch) {
+            throw new TypeError('Base branch cannot be blank');
         }
 
         if (!failedTrainBranch) {
             throw new TypeError('Failed train branch cannot be blank');
+        }
+
+        if (!pullRequestTitle) {
+            throw new TypeError('Pull request title cannot be blank');
         }
 
         if (!Number.isInteger(factor) || factor < 2) {
@@ -70,8 +83,9 @@ export default class DecoupleDeployTrain {
         }
 
         this.#github = github;
-        this.#targetBranch = targetBranch;
+        this.#baseBranch = baseBranch;
         this.#failedTrainBranch = failedTrainBranch;
+        this.#pullRequestTitle = pullRequestTitle;
         this.#factor = factor;
         this.#log = log;
     }
@@ -80,11 +94,27 @@ export default class DecoupleDeployTrain {
      * Finds the PRs merged into the failed train, closes it and boards them on smaller trains.
      *
      * @returns {Promise<void>}
-     * @throws {Error} When no merged PR or no open train PR is found.
+     * @throws {Error} When no merged PR is found.
      */
     async decouple() {
+        const pullRequests = await this.#listMergedPullRequests();
+
+        await this.#closeFailedTrainPullRequests();
+
+        await this.#deleteFailedTrainBranch();
+
+        await this.#boardGroups(pullRequests);
+    }
+
+    /**
+     * Lists the PRs merged into the failed train, in merge order.
+     *
+     * @returns {Promise<PullRequest[]>} At least one PR.
+     * @throws {Error} When no merged PR is found.
+     */
+    async #listMergedPullRequests() {
         const pullRequests = await this.#github.listMergedPullRequests({
-            baseBranch: this.#targetBranch,
+            baseBranch: this.#baseBranch,
             headBranch: this.#failedTrainBranch,
         });
 
@@ -92,48 +122,68 @@ export default class DecoupleDeployTrain {
             throw new Error(`No merged pull requests found on ${this.#failedTrainBranch}`);
         }
 
-        const pullRequestTitle = await this.#github.closeTrain({
+        return pullRequests;
+    }
+
+    /**
+     * Comments on and closes the open PRs of the failed train.
+     *
+     * @returns {Promise<void>}
+     */
+    async #closeFailedTrainPullRequests() {
+        await this.#github.closeOpenPullRequests({
             branch: this.#failedTrainBranch,
             comment: 'Validation failed, this deploy train was split into smaller trains.',
         });
+    }
 
-        if (pullRequestTitle === null) {
-            throw new Error(`No open pull request found for ${this.#failedTrainBranch}`);
-        }
+    /**
+     * Deletes the branch of the failed train.
+     *
+     * @returns {Promise<void>}
+     */
+    async #deleteFailedTrainBranch() {
+        await this.#github.deleteBranch(this.#failedTrainBranch);
+    }
 
-        const groups = this.#split(pullRequests);
-
-        this.#log(`Decoupling ${this.#failedTrainBranch} into ${groups.length} trains`);
+    /**
+     * Splits the PRs into groups and boards each group on its own train.
+     *
+     * @param {PullRequest[]} pullRequests PRs to split and board.
+     * @returns {Promise<void>}
+     */
+    async #boardGroups(pullRequests) {
+        this.#log(`Decoupling ${this.#failedTrainBranch}`);
 
         const boardDeployTrain = new BoardDeployTrain({
             github: this.#github,
-            targetBranch: this.#targetBranch,
-            pullRequestTitle,
+            baseBranch: this.#baseBranch,
+            pullRequestTitle: this.#pullRequestTitle,
             log: this.#log,
         });
 
-        for (const group of groups) {
+        for (const group of this.#splitPullRequests(pullRequests)) {
             await boardDeployTrain.board(group);
         }
     }
 
     /**
-     * Splits PRs into the factor number of groups, as even as possible and in order.
+     * Splits PRs into the factor number of groups, in order and with sizes that differ by at most one.
      * Never creates more groups than PRs.
+     * Each group starts at its proportional position in the list, rounded to the nearest PR.
      *
      * @param {PullRequest[]} pullRequests PRs to split.
-     * @returns {PullRequest[][]}
+     * @yields {PullRequest[]} One group of PRs.
      */
-    #split(pullRequests) {
+    *#splitPullRequests(pullRequests) {
         const groupCount = Math.min(this.#factor, pullRequests.length);
-        const minimumSize = Math.floor(pullRequests.length / groupCount);
-        const largerGroupCount = pullRequests.length % groupCount;
+        const pullRequestsPerGroup = pullRequests.length / groupCount;
 
-        return Array.from({ length: groupCount }, (_, index) => {
-            const size = index < largerGroupCount ? minimumSize + 1 : minimumSize;
-            const start = index * minimumSize + Math.min(index, largerGroupCount);
+        for (let groupIndex = 0; groupIndex < groupCount; groupIndex++) {
+            const start = Math.round(groupIndex * pullRequestsPerGroup);
+            const end = Math.round((groupIndex + 1) * pullRequestsPerGroup);
 
-            return pullRequests.slice(start, start + size);
-        });
+            yield pullRequests.slice(start, end);
+        }
     }
 }

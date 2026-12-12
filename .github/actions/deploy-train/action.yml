@@ -8,15 +8,15 @@ inputs:
   token:
     description: Token with read access to pull requests and write access to contents and pull requests
     required: true
-  target-branch:
-    description: Target branch of the PRs opened from the train branches
+  base-branch:
+    description: Base branch of the PRs, the branch the trains merge into
     required: true
   label:
     description: Label that marks a PR as ready for the deploy train, used by depart
     required: false
     default: Ready To Deploy Train
   pull-request-title:
-    description: Title of the PR opened from the deploy train branch, used by depart
+    description: Title of the PRs opened from the deploy train branches, used by depart and decouple
     required: true
   max-pull-requests:
     description: Maximum number of PRs on the train, the train departs as soon as it is reached, used by depart

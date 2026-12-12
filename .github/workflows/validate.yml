@@ -47,6 +47,7 @@ jobs:
     uses: ./.github/workflows/decouple-deploy-train.yml
     with:
       failed-train-branch: ${{ github.head_ref }}
-      target-branch: ${{ github.base_ref }}
+      base-branch: ${{ github.base_ref }}
+      pull-request-title: ${{ github.event.pull_request.title }}
     secrets:
       token: ${{ secrets.DEPLOY_TRAIN_TOKEN }}

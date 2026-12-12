@@ -24,7 +24,7 @@ const github = {
 
 const options = {
     github,
-    targetBranch: 'main',
+    baseBranch: 'main',
     pullRequestTitle: 'Train',
 };
 
@@ -48,7 +48,6 @@ it('enables auto merge directly for a single PR', async () => {
 
 it('creates the train branch and PR for several PRs', async () => {
     const pullRequests = [pullRequest(1), pullRequest(2), pullRequest(3)];
-    github.createMergedBranch.mockResolvedValue('train-branch');
     github.openPullRequest.mockResolvedValue(pullRequest(99));
 
     const boardDeployTrain = new BoardDeployTrain({ ...options, log });
@@ -56,26 +55,27 @@ it('creates the train branch and PR for several PRs', async () => {
     const result = await boardDeployTrain.board(pullRequests);
 
     expect(result).toEqual({
-        branch: 'train-branch',
+        branch: 'deploy-train-to-main/prs-1-2-3',
         pullRequestUrl: 'https://example.com/99',
     });
     expect(github.createMergedBranch).toHaveBeenCalledWith({
-        targetBranch: 'main',
+        baseBranch: 'main',
+        branch: 'deploy-train-to-main/prs-1-2-3',
         pullRequests,
     });
     expect(github.openPullRequest).toHaveBeenCalledWith({
-        head: 'train-branch',
-        targetBranch: 'main',
+        head: 'deploy-train-to-main/prs-1-2-3',
+        baseBranch: 'main',
         pullRequestTitle: 'Train',
         pullRequestBody: '- #1 Title 1\n- #2 Title 2\n- #3 Title 3',
     });
     expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith('node-99');
-    expect(log).toHaveBeenCalledWith('Branch train-branch created with 3 PRs');
+    expect(log).toHaveBeenCalledWith('Branch deploy-train-to-main/prs-1-2-3 created with 3 PRs');
     expect(log).toHaveBeenCalledWith('PR opened: https://example.com/99');
 });
 
 it.each([
-    ['targetBranch', 'Target branch cannot be blank'],
+    ['baseBranch', 'Base branch cannot be blank'],
     ['pullRequestTitle', 'Pull request title cannot be blank'],
 ])('rejects a blank %s', (name, message) => {
     expect(() => new BoardDeployTrain({ ...options, log, [name]: '' })).toThrow(message);

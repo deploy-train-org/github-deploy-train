@@ -53,7 +53,7 @@ export default class Commit {
     /**
      * Lists the SHAs merged in along the first parents that end at this commit.
      * Every parent after the first counts, so an octopus merge yields several.
-     * The line ends at a commit without parents, which is the target branch.
+     * The line ends at a commit without parents, which is the base branch.
      *
      * @returns {string[]} Merged SHAs, oldest merge first.
      * @throws {Error} When a commit on the line is not a merge commit.

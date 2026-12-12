@@ -29,7 +29,7 @@ async function depart() {
         github: new GitHub(getRequiredInput('token')),
         label: getRequiredInput('label'),
         pullRequestTitle: getRequiredInput('pull-request-title'),
-        targetBranch: getRequiredInput('target-branch'),
+        baseBranch: getRequiredInput('base-branch'),
         maxPullRequests: Number(getRequiredInput('max-pull-requests')),
         maxWaitMinutes: Number(getRequiredInput('max-wait-minutes')),
         log: core.info,
@@ -78,8 +78,9 @@ async function depart() {
 async function decouple() {
     const decoupleDeployTrain = new DecoupleDeployTrain({
         github: new GitHub(getRequiredInput('token')),
-        targetBranch: getRequiredInput('target-branch'),
+        baseBranch: getRequiredInput('base-branch'),
         failedTrainBranch: getRequiredInput('failed-train-branch'),
+        pullRequestTitle: getRequiredInput('pull-request-title'),
         factor: Number(getRequiredInput('factor')),
         log: core.info,
     });
