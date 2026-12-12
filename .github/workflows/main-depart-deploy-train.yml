@@ -17,14 +17,15 @@ on:
 
   workflow_dispatch:
 
+  workflow_call:
+
 jobs:
   depart-deploy-train:
     name: Depart Deploy Train
 
     if: |
-      github.event_name == 'pull_request' &&
-      contains(github.event.pull_request.labels.*.name, 'Ready To Deploy Train') ||
-      github.event_name == 'workflow_dispatch'
+      github.event_name != 'pull_request' ||
+      contains(github.event.pull_request.labels.*.name, 'Ready To Deploy Train')
 
     permissions:
       contents: write
