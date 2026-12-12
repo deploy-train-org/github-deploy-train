@@ -260,18 +260,28 @@ describe('findPullRequestByNumber mergeability', () => {
             .mockResolvedValueOnce({ data: rawPullRequest(7, { mergeable: false }) });
 
         const promise = gitHub.findPullRequestByNumber(7);
-        await jest.advanceTimersByTimeAsync(10 * 1000);
+        await jest.advanceTimersByTimeAsync(1000);
         const result = await promise;
 
         expect(octokit.rest.pulls.get).toHaveBeenCalledTimes(2);
         expect(result.hasConflict()).toBe(true);
     });
 
-    it('gives up after twelve attempts and returns the last fetch', async () => {
+    it('waits longer before each fetch, up to 15 seconds, and gives up after twelve attempts', async () => {
         octokit.rest.pulls.get.mockResolvedValue({ data: rawPullRequest(7, { mergeable: null }) });
 
         const promise = gitHub.findPullRequestByNumber(7);
-        await jest.advanceTimersByTimeAsync(12 * 10 * 1000);
+
+        for (const delay of [1, 2, 4, 8, 15, 15, 15, 15, 15, 15, 15]) {
+            const fetchesBefore = octokit.rest.pulls.get.mock.calls.length;
+
+            await jest.advanceTimersByTimeAsync(delay * 1000 - 1);
+            expect(octokit.rest.pulls.get).toHaveBeenCalledTimes(fetchesBefore);
+
+            await jest.advanceTimersByTimeAsync(1);
+            expect(octokit.rest.pulls.get).toHaveBeenCalledTimes(fetchesBefore + 1);
+        }
+
         const result = await promise;
 
         expect(octokit.rest.pulls.get).toHaveBeenCalledTimes(12);

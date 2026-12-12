@@ -33,10 +33,16 @@ export default class GitHub {
     #mergeabilityMaxAttempts = 12;
 
     /**
-     * Milliseconds between the fetches of a PR whose mergeability is not computed yet.
+     * Milliseconds before the second fetch of a PR whose mergeability is not computed yet, doubled before each next fetch.
      * @type {number}
      */
-    #mergeabilityIntervalMilliseconds = 10 * 1000;
+    #mergeabilityInitialDelayMilliseconds = 1000;
+
+    /**
+     * Milliseconds that the delay between the fetches of a PR whose mergeability is not computed yet never exceeds.
+     * @type {number}
+     */
+    #mergeabilityMaxDelayMilliseconds = 15 * 1000;
 
     /**
      * Creates the client and reads the current repository.
@@ -242,7 +248,7 @@ export default class GitHub {
 
     /**
      * Fetches a PR as a PullRequest.
-     * An open PR whose mergeability GitHub has not computed yet is fetched again until it is, or until the attempts end.
+     * An open PR whose mergeability GitHub has not computed yet is fetched again until it is, or until the attempts end, waiting longer before each fetch up to a limit.
      *
      * @param {number} pullRequestNumber Pull request number.
      * @returns {Promise<PullRequest>}
@@ -416,7 +422,12 @@ export default class GitHub {
             return pullRequest;
         }
 
-        await sleep(this.#mergeabilityIntervalMilliseconds);
+        const fetchesDone = this.#mergeabilityMaxAttempts - attemptsLeft + 1;
+
+        await sleep(Math.min(
+            this.#mergeabilityInitialDelayMilliseconds * 2 ** (fetchesDone - 1),
+            this.#mergeabilityMaxDelayMilliseconds,
+        ));
 
         return this.#fetchPullRequestWithComputedMergeability({
             number,
