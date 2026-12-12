@@ -5,7 +5,7 @@ import getRequiredInput from '../../get-required-input.mjs';
 import ClearDeployTrainLabels from './clear-deploy-train-labels.mjs';
 
 /**
- * Runs clear mode.
+ * Runs clear-labels mode.
  *
  * @returns {Promise<void>}
  */

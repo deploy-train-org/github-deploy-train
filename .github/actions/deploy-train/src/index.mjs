@@ -25,11 +25,11 @@ async function run() {
         case 'recall':
             return runRecallDeployTrain();
 
-        case 'clear':
+        case 'clear-labels':
             return runClearDeployTrainLabels();
 
         default:
-            throw new Error(`Unknown mode ${mode}, expected depart, decouple, recall or clear`);
+            throw new Error(`Unknown mode ${mode}, expected depart, decouple, recall or clear-labels`);
     }
 }
 

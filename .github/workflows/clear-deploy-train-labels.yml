@@ -34,6 +34,6 @@ jobs:
       - name: Clear Deploy Train Labels
         uses: ./.github/actions/deploy-train
         with:
-          mode: clear
+          mode: clear-labels
           token: ${{ github.token }}
           pull-request-number: ${{ github.event.pull_request.number }}
