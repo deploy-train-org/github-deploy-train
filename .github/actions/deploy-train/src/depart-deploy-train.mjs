@@ -151,10 +151,12 @@ export default class DepartDeployTrain {
 
         this.#log(`Departing, ${reason}`);
 
+        const boardDeployTrain = this.#createBoardDeployTrain();
+
         const {
             branch,
             pullRequestUrl,
-        } = await this.#createBoardDeployTrain().board(pullRequests);
+        } = await boardDeployTrain.board(pullRequests);
 
         return {
             pullRequests,
