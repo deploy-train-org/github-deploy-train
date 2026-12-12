@@ -1,123 +1,10 @@
 import * as core from '@actions/core';
 
-import GitHub from './github.mjs';
-import DecoupleDeployTrain from './decouple-deploy-train.mjs';
-import DepartDeployTrain from './depart-deploy-train.mjs';
-import RecallDeployTrain from './recall-deploy-train.mjs';
-import ClearDeployTrainLabels from './clear-deploy-train-labels.mjs';
-
-/**
- * Reads a required action input.
- *
- * @param {string} name Input name.
- * @returns {string}
- */
-function getRequiredInput(name) {
-    return core.getInput(
-        name,
-        {
-            required: true,
-        },
-    );
-}
-
-/**
- * Runs depart mode and sets the outputs.
- *
- * @returns {Promise<void>}
- */
-async function depart() {
-    const departDeployTrain = new DepartDeployTrain({
-        github: new GitHub(getRequiredInput('token')),
-        label: getRequiredInput('label'),
-        pullRequestTitle: getRequiredInput('pull-request-title'),
-        baseBranch: getRequiredInput('base-branch'),
-        maxPullRequests: Number(getRequiredInput('max-pull-requests')),
-        maxWaitMinutes: Number(getRequiredInput('max-wait-minutes')),
-        log: core.info,
-    });
-
-    const {
-        pullRequests,
-        branch,
-        pullRequestUrl,
-    } = await departDeployTrain.depart();
-
-    core.setOutput(
-        'pull-requests',
-        JSON.stringify(pullRequests.map(pullRequest => ({
-            nodeId: pullRequest.getNodeId(),
-            number: pullRequest.getNumber(),
-            title: pullRequest.getTitle(),
-            url: pullRequest.getUrl(),
-            sha: pullRequest.getSha(),
-            branch: pullRequest.getBranch(),
-            mergeable: pullRequest.getMergeable(),
-            hasAutoMerge: pullRequest.getHasAutoMerge(),
-        }))),
-    );
-
-    if (branch) {
-        core.setOutput(
-            'branch',
-            branch,
-        );
-    }
-
-    if (pullRequestUrl) {
-        core.setOutput(
-            'pull-request-url',
-            pullRequestUrl,
-        );
-    }
-}
-
-/**
- * Runs decouple mode.
- *
- * @returns {Promise<void>}
- */
-async function decouple() {
-    const decoupleDeployTrain = new DecoupleDeployTrain({
-        github: new GitHub(getRequiredInput('token')),
-        baseBranch: getRequiredInput('base-branch'),
-        failedTrainBranch: getRequiredInput('failed-train-branch'),
-        pullRequestTitle: getRequiredInput('pull-request-title'),
-        decoupleFactor: Number(getRequiredInput('decouple-factor')),
-        log: core.info,
-    });
-
-    await decoupleDeployTrain.decouple();
-}
-
-/**
- * Runs recall mode.
- *
- * @returns {Promise<void>}
- */
-async function recall() {
-    const recallDeployTrain = new RecallDeployTrain({
-        github: new GitHub(getRequiredInput('token')),
-        baseBranch: getRequiredInput('base-branch'),
-        log: core.info,
-    });
-
-    await recallDeployTrain.recall();
-}
-
-/**
- * Runs clear mode.
- *
- * @returns {Promise<void>}
- */
-async function clear() {
-    const clearDeployTrainLabels = new ClearDeployTrainLabels({
-        github: new GitHub(getRequiredInput('token')),
-        log: core.info,
-    });
-
-    await clearDeployTrainLabels.clear(Number(getRequiredInput('pull-request-number')));
-}
+import getRequiredInput from './get-required-input.mjs';
+import runClearDeployTrainLabels from './clear/run-clear-deploy-train-labels.mjs';
+import runDecoupleDeployTrain from './decouple/run-decouple-deploy-train.mjs';
+import runDepartDeployTrain from './depart/run-depart-deploy-train.mjs';
+import runRecallDeployTrain from './recall/run-recall-deploy-train.mjs';
 
 /**
  * Runs the mode given by the input.
@@ -130,16 +17,16 @@ async function run() {
 
     switch (mode) {
         case 'depart':
-            return depart();
+            return runDepartDeployTrain();
 
         case 'decouple':
-            return decouple();
+            return runDecoupleDeployTrain();
 
         case 'recall':
-            return recall();
+            return runRecallDeployTrain();
 
         case 'clear':
-            return clear();
+            return runClearDeployTrainLabels();
 
         default:
             throw new Error(`Unknown mode ${mode}, expected depart, decouple, recall or clear`);

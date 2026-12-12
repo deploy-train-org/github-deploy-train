@@ -1,4 +1,4 @@
-import BoardDeployTrain from './board-deploy-train.mjs';
+import BoardDeployTrain from '../board-deploy-train.mjs';
 
 /**
  * Splits a failed train into smaller trains.
