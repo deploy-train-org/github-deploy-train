@@ -1,4 +1,4 @@
-name: Dequeue Decouple Deploy Train
+name: Dequeue Decouple Deploy Train Workflow
 
 on:
   pull_request:

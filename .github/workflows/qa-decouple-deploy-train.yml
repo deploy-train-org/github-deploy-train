@@ -1,4 +1,4 @@
-name: QA Decouple Deploy Train
+name: QA Decouple Deploy Train Workflow
 
 on:
   workflow_call:
