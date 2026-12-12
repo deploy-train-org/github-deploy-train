@@ -23,7 +23,7 @@ jobs:
       pull-requests: write
     uses: ./.github/workflows/depart-deploy-train.yml
     with:
-      target-branch: qa
+      base-branch: qa
       pull-request-title: Deploy Train To QA
       max-pull-requests: 2
       max-wait-minutes: 0

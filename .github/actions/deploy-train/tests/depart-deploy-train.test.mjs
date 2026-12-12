@@ -26,7 +26,7 @@ const github = {
 const baseOptions = {
     github,
     label: 'Ready',
-    targetBranch: 'main',
+    baseBranch: 'main',
     pullRequestTitle: 'Train',
     maxPullRequests: 3,
     maxWaitMinutes: 0,
@@ -65,7 +65,6 @@ it('enables auto merge directly for a single PR', async () => {
 
     expect(result).toEqual({
         pullRequests,
-        branch: undefined,
         pullRequestUrl: 'https://example.com/1',
     });
     expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith('node-1');
@@ -79,7 +78,6 @@ it('waits and polls again until the maximum is reached', async () => {
     github.listEligiblePullRequests
         .mockResolvedValueOnce([pullRequest(1), pullRequest(2)])
         .mockResolvedValueOnce([pullRequest(1), pullRequest(2), pullRequest(3)]);
-    github.createMergedBranch.mockResolvedValue('train-branch');
     github.openPullRequest.mockResolvedValue({ getNodeId: () => 'train-node', getUrl: () => 'url' });
 
     const departDeployTrain = new DepartDeployTrain({ ...baseOptions, maxWaitMinutes: 5, log });
@@ -95,7 +93,7 @@ it('waits and polls again until the maximum is reached', async () => {
 describe('validation', () => {
     it.each([
         ['label', '', 'Label cannot be blank'],
-        ['targetBranch', '', 'Target branch cannot be blank'],
+        ['baseBranch', '', 'Base branch cannot be blank'],
         ['pullRequestTitle', '', 'Pull request title cannot be blank'],
         ['maxPullRequests', 0, 'Max pull requests must be a positive integer'],
         ['maxPullRequests', 1.5, 'Max pull requests must be a positive integer'],

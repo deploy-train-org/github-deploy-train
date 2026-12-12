@@ -1,7 +1,5 @@
 import * as github from '@actions/github';
 import Commit from './commit.mjs';
-import DeployTrainBranch from './deploy-train-branch.mjs';
-import DeployTrainCommits from './deploy-train-commits.mjs';
 import PullRequest from './pull-request.mjs';
 
 /**
@@ -13,11 +11,13 @@ export default class GitHub {
      * @type {ReturnType<typeof github.getOctokit>}
      */
     #octokit;
+
     /**
      * Repository owner.
      * @type {string}
      */
     #owner;
+
     /**
      * Repository name.
      * @type {string}
@@ -42,20 +42,20 @@ export default class GitHub {
      *
      * @param {object} options
      * @param {string} options.label Label that marks a PR as ready.
-     * @param {string} options.targetBranch Target branch of the PRs.
+     * @param {string} options.baseBranch Base branch of the PRs.
      * @param {number} options.maxPullRequests Maximum number of PRs returned.
      * @returns {Promise<PullRequest[]>}
      */
     async listEligiblePullRequests({
         label,
-        targetBranch,
+        baseBranch,
         maxPullRequests,
     }) {
         const search = [
             `repo:${this.#owner}/${this.#repo}`,
             'is:pr',
             'is:open',
-            `base:${targetBranch}`,
+            `base:${baseBranch}`,
             '-review:required',
             '-review:changes_requested',
             '-is:queued',
@@ -69,6 +69,198 @@ export default class GitHub {
         return pullRequests
             .filter(pullRequest => pullRequest.getMergeable())
             .slice(0, maxPullRequests);
+    }
+
+    /**
+     * Creates a branch from the base branch and merges every PR into it.
+     * Deletes the branch when a merge fails.
+     *
+     * @param {object} options
+     * @param {string} options.baseBranch Branch the new branch starts from.
+     * @param {string} options.branch Name of the new branch.
+     * @param {PullRequest[]} options.pullRequests PRs to merge.
+     * @returns {Promise<void>}
+     * @throws {Error} The merge error, after the branch is deleted.
+     */
+    async createMergedBranch({
+        baseBranch,
+        branch,
+        pullRequests,
+    }) {
+        const { data: baseRef } = await this.#octokit.rest.git.getRef({
+            owner: this.#owner,
+            repo: this.#repo,
+            ref: `heads/${baseBranch}`,
+        });
+
+        await this.#createBranch({
+            branch,
+            sha: baseRef.object.sha,
+        });
+
+        try {
+            await this.#mergePullRequests({
+                branch,
+                pullRequests,
+            });
+        } catch (error) {
+            await this.deleteBranch(branch);
+
+            throw error;
+        }
+    }
+
+    /**
+     * Deletes a branch.
+     *
+     * @param {string} branch Branch name.
+     * @returns {Promise<void>}
+     */
+    async deleteBranch(branch) {
+        await this.#octokit.rest.git.deleteRef({
+            owner: this.#owner,
+            repo: this.#repo,
+            ref: `heads/${branch}`,
+        });
+    }
+
+    /**
+     * Opens a PR and returns it.
+     *
+     * @param {object} options
+     * @param {string} options.head Head branch.
+     * @param {string} options.baseBranch Base branch of the PR.
+     * @param {string} options.pullRequestTitle PR title.
+     * @param {string} options.pullRequestBody PR body.
+     * @returns {Promise<PullRequest>}
+     */
+    async openPullRequest({
+        head,
+        baseBranch,
+        pullRequestTitle,
+        pullRequestBody,
+    }) {
+        const { data: pullRequest } = await this.#octokit.rest.pulls.create({
+            owner: this.#owner,
+            repo: this.#repo,
+            head,
+            base: baseBranch,
+            title: pullRequestTitle,
+            body: pullRequestBody,
+        });
+
+        return new PullRequest({
+            nodeId: pullRequest.node_id,
+            number: pullRequest.number,
+            title: pullRequest.title,
+            url: pullRequest.html_url,
+            sha: pullRequest.head.sha,
+            branch: pullRequest.head.ref,
+            mergeable: pullRequest.mergeable,
+            hasAutoMerge: pullRequest.auto_merge !== null,
+        });
+    }
+
+    /**
+     * Fetches the PRs with the given numbers.
+     *
+     * @param {number[]} numbers Pull request numbers.
+     * @returns {Promise<PullRequest[]>}
+     */
+    async findPullRequestsByNumbers(numbers) {
+        const pullRequests = [];
+
+        for (const number of numbers) {
+            pullRequests.push(await this.#findPullRequestByNumber(number));
+        }
+
+        return pullRequests;
+    }
+
+    /**
+     * Lists the PRs merged into a branch, found from its merge commits.
+     * Each merge commit has the PR head commit as second parent.
+     *
+     * @param {object} options
+     * @param {string} options.baseBranch Branch the head branch started from.
+     * @param {string} options.headBranch Branch with the merges.
+     * @returns {Promise<PullRequest[]>} PRs in merge order.
+     */
+    async listMergedPullRequests({
+        baseBranch,
+        headBranch,
+    }) {
+        const commitTree = await this.#findCommitTreeBetween({
+            baseBranch,
+            headBranch,
+        });
+
+        if (!commitTree) {
+            return [];
+        }
+
+        const pullRequests = [];
+
+        for (const sha of commitTree.listMergedShas()) {
+            const pullRequest = await this.#findPullRequestByHeadSha(sha);
+            
+            pullRequests.push(pullRequest);
+        }
+
+        return pullRequests;
+    }
+
+    /**
+     * Comments on and closes the open PRs of a head branch.
+     *
+     * @param {object} options
+     * @param {string} options.branch Head branch name.
+     * @param {string} options.comment Comment left on each PR.
+     * @returns {Promise<void>}
+     */
+    async closeOpenPullRequests({
+        branch,
+        comment,
+    }) {
+        const openPullRequests = await this.#listOpenPullRequestsByBranch(branch);
+
+        for (const pullRequest of openPullRequests) {
+            await this.#commentOnPullRequest({
+                number: pullRequest.number,
+                comment,
+            });
+
+            await this.#closePullRequest(pullRequest.number);
+        }
+    }
+
+    /**
+     * Enables auto merge on a PR.
+     *
+     * @param {string} pullRequestNodeId GraphQL node ID of the PR.
+     * @returns {Promise<void>}
+     */
+    async enableAutoMergePullRequest(pullRequestNodeId) {
+        const graphqlQuery = `
+            mutation(
+                $pullRequestNodeId: ID!
+            ) {
+                enablePullRequestAutoMerge(
+                    input: {
+                        pullRequestId: $pullRequestNodeId
+                        mergeMethod: MERGE
+                    }
+                ) {
+                    clientMutationId
+                }
+            }
+        `;
+        
+        await this.#octokit.graphql(graphqlQuery, {
+            owner: this.#owner,
+            repo: this.#repo,
+            pullRequestNodeId,
+        });
     }
 
     /**
@@ -105,54 +297,6 @@ export default class GitHub {
             mergeable: pullRequest.mergeable,
             hasAutoMerge: pullRequest.auto_merge !== null,
         });
-    }
-
-    /**
-     * Creates the train branch and merges every PR into it.
-     * Deletes the branch when a merge fails.
-     *
-     * @param {object} options
-     * @param {string} options.targetBranch Target branch of the PRs.
-     * @param {PullRequest[]} options.pullRequests PRs to merge.
-     * @returns {Promise<string>} Name of the created branch.
-     * @throws {Error} The merge error, after the branch is deleted.
-     */
-    async createMergedBranch({
-        targetBranch,
-        pullRequests,
-    }) {
-        const { data: baseRef } = await this.#octokit.rest.git.getRef({
-            owner: this.#owner,
-            repo: this.#repo,
-            ref: `heads/${targetBranch}`,
-        });
-
-        const pullRequestNumbers = pullRequests.map(pullRequest => pullRequest.getNumber());
-
-        const deployTrainBranch = new DeployTrainBranch({
-            targetBranch,
-            pullRequestNumbers,
-        });
-
-        const name = deployTrainBranch.getName();
-
-        await this.#createBranch({
-            branch: name,
-            sha: baseRef.object.sha,
-        });
-
-        try {
-            await this.#mergePullRequests({
-                branch: name,
-                pullRequests,
-            });
-        } catch (error) {
-            await this.#deleteBranch(name);
-
-            throw error;
-        }
-
-        return name;
     }
 
     /**
@@ -227,20 +371,6 @@ export default class GitHub {
     }
 
     /**
-     * Deletes a branch.
-     *
-     * @param {string} branch Branch name.
-     * @returns {Promise<void>}
-     */
-    async #deleteBranch(branch) {
-        await this.#octokit.rest.git.deleteRef({
-            owner: this.#owner,
-            repo: this.#repo,
-            ref: `heads/${branch}`,
-        });
-    }
-
-    /**
      * Merges each PR into a branch.
      *
      * @param {object} options
@@ -282,120 +412,110 @@ export default class GitHub {
     }
 
     /**
-     * Opens a PR and returns it.
+     * Finds the commits between the base branch and the head branch, as a tree that starts at the newest commit.
      *
      * @param {object} options
-     * @param {string} options.head Head branch.
-     * @param {string} options.targetBranch Target branch of the PR.
-     * @param {string} options.pullRequestTitle PR title.
-     * @param {string} options.pullRequestBody PR body.
-     * @returns {Promise<PullRequest>}
+     * @param {string} options.baseBranch Branch to compare against.
+     * @param {string} options.headBranch Branch with the extra commits.
+     * @returns {Promise<Commit | null>} Null when the head branch has no commits beyond the base branch.
      */
-    async openPullRequest({
-        head,
-        targetBranch,
-        pullRequestTitle,
-        pullRequestBody,
+    async #findCommitTreeBetween({
+        baseBranch,
+        headBranch,
     }) {
-        const { data: pullRequest } = await this.#octokit.rest.pulls.create({
-            owner: this.#owner,
-            repo: this.#repo,
-            head,
-            base: targetBranch,
-            title: pullRequestTitle,
-            body: pullRequestBody,
-        });
-
-        return new PullRequest({
-            nodeId: pullRequest.node_id,
-            number: pullRequest.number,
-            title: pullRequest.title,
-            url: pullRequest.html_url,
-            sha: pullRequest.head.sha,
-            branch: pullRequest.head.ref,
-            mergeable: pullRequest.mergeable,
-            hasAutoMerge: pullRequest.auto_merge !== null,
-        });
-    }
-
-    /**
-     * Fetches the PRs with the given numbers.
-     *
-     * @param {number[]} numbers Pull request numbers.
-     * @returns {Promise<PullRequest[]>}
-     */
-    async findPullRequestsByNumbers(numbers) {
-        const pullRequests = [];
-
-        for (const number of numbers) {
-            pullRequests.push(await this.#findPullRequestByNumber(number));
-        }
-
-        return pullRequests;
-    }
-
-    /**
-     * Lists the PRs merged into a train branch, found from its merge commits.
-     * Each merge commit has the PR head commit as second parent.
-     *
-     * @param {object} options
-     * @param {string} options.targetBranch Target branch the train started from.
-     * @param {string} options.branch Train branch.
-     * @returns {Promise<PullRequest[]>} PRs in merge order.
-     */
-    async listMergedPullRequests({
-        targetBranch,
-        branch,
-    }) {
-        const commits = await this.#listCommits({ targetBranch, branch });
-
-        const deployTrainCommits = new DeployTrainCommits(commits);
-
-        const headShas = deployTrainCommits.getPullRequestHeadShas();
-
-        const pullRequests = [];
-
-        for (const sha of headShas) {
-            const pullRequest = await this.#findPullRequestByHeadSha(sha);
-
-            pullRequests.push(await this.#findPullRequestByNumber(pullRequest.number));
-        }
-
-        return pullRequests;
-    }
-
-    /**
-     * Lists the commits a branch has beyond the target branch.
-     *
-     * @param {object} options
-     * @param {string} options.targetBranch Target branch to compare against.
-     * @param {string} options.branch Branch with the extra commits.
-     * @returns {Promise<Commit[]>}
-     */
-    async #listCommits({
-        targetBranch,
-        branch,
-    }) {
-        return this.#octokit.paginate(
+        const plainCommits = await this.#octokit.paginate(
             this.#octokit.rest.repos.compareCommitsWithBasehead,
             {
                 owner: this.#owner,
                 repo: this.#repo,
-                basehead: `${targetBranch}...${branch}`,
+                basehead: `${baseBranch}...${headBranch}`,
                 per_page: 100,
             },
-            response => response.data.commits.map(commit => new Commit({
+            response => response.data.commits.map(commit => ({
                 sha: commit.sha,
                 parentShas: commit.parents.map(parent => parent.sha),
             })),
         );
+
+        return this.#buildCommitTree(plainCommits);
+    }
+
+    /**
+     * Builds the commit tree of the branch and returns its newest commit.
+     * The line follows the first parents and ends where the first parent is not one of the plain commits, which is the base branch.
+     * Parents outside the line are commits without parents, so the commits inside the PRs are skipped.
+     *
+     * @param {{ sha: string, parentShas: string[] }[]} plainCommits Plain data of the commits, in any order.
+     * @returns {Commit | null} The newest commit, or null when there are no commits.
+     */
+    #buildCommitTree(plainCommits) {
+        const tipPlainCommit = this.#findTipPlainCommit(plainCommits);
+
+        if (!tipPlainCommit) {
+            return null;
+        }
+
+        return this.#buildCommit({
+            plainCommit: tipPlainCommit,
+            plainCommits,
+        });
+    }
+
+    /**
+     * Builds a commit with its parents.
+     * The first parent is built the same way when it is one of the plain commits, and the other parents are commits without parents.
+     *
+     * @param {object} options
+     * @param {{ sha: string, parentShas: string[] }} options.plainCommit Plain data of the commit.
+     * @param {{ sha: string, parentShas: string[] }[]} options.plainCommits Plain data of every commit.
+     * @returns {Commit}
+     */
+    #buildCommit({
+        plainCommit,
+        plainCommits,
+    }) {
+        const firstParentPlainCommit = plainCommits.find(candidate => candidate.sha === plainCommit.parentShas[0]);
+
+        const parents = plainCommit.parentShas.map((sha, index) => {
+            if (index === 0 && firstParentPlainCommit) {
+                return this.#buildCommit({
+                    plainCommit: firstParentPlainCommit,
+                    plainCommits,
+                });
+            }
+
+            return new Commit({ sha });
+        });
+
+        return new Commit({
+            sha: plainCommit.sha,
+            parents,
+        });
+    }
+
+    /**
+     * Finds the newest plain commit, the only one that is not a parent of another.
+     *
+     * @param {{ sha: string, parentShas: string[] }[]} plainCommits Plain data of the commits.
+     * @returns {{ sha: string, parentShas: string[] } | null} Null when there are no plain commits.
+     */
+    #findTipPlainCommit(plainCommits) {
+        const parentShas = new Set();
+
+        for (const plainCommit of plainCommits) {
+            for (const parentSha of plainCommit.parentShas) {
+                parentShas.add(parentSha);
+            }
+        }
+
+        return plainCommits.find(plainCommit => !parentShas.has(plainCommit.sha)) ?? null;
     }
 
     /**
      * Finds the PR whose head is the given commit.
      *
      * @param {string} sha Commit SHA.
-     * @returns {Promise<object>} Raw PR data.
+     * @returns {Promise<PullRequest>}
      * @throws {Error} When no PR has the commit as head.
      */
     async #findPullRequestByHeadSha(sha) {
@@ -405,78 +525,29 @@ export default class GitHub {
             commit_sha: sha,
         });
 
-        const pullRequest = data.find(item => item.head.sha === sha);
+        const associatedPullRequest = data.find(item => item.head.sha === sha);
 
-        if (!pullRequest) {
+        if (!associatedPullRequest) {
             throw new Error(`No pull request has ${sha} as head`);
         }
 
-        return pullRequest;
+        return this.#findPullRequestByNumber(associatedPullRequest.number);
     }
 
     /**
-     * Comments on and closes the open PRs of a branch, then deletes it.
+     * Lists the open PRs whose head is the given branch.
      *
-     * @param {object} options
-     * @param {string} options.branch Train branch name.
-     * @param {string} options.comment Comment left on each PR.
-     * @returns {Promise<string | null>} Title of the first closed PR, or null when none is open.
+     * @param {string} branch Head branch name.
+     * @returns {Promise<object[]>} Raw PR data.
      */
-    async closeTrain({
-        branch,
-        comment,
-    }) {
-        const { data: openPullRequests } = await this.#octokit.rest.pulls.list({
+    async #listOpenPullRequestsByBranch(branch) {
+        const { data } = await this.#octokit.rest.pulls.list({
             owner: this.#owner,
             repo: this.#repo,
             state: 'open',
             head: `${this.#owner}:${branch}`,
         });
 
-        if (openPullRequests.length === 0) {
-            return null;
-        }
-
-        for (const pullRequest of openPullRequests) {
-            await this.#commentOnPullRequest({
-                number: pullRequest.number,
-                comment,
-            });
-
-            await this.#closePullRequest(pullRequest.number);
-        }
-
-        await this.#deleteBranch(branch);
-
-        return openPullRequests[0].title;
-    }
-
-    /**
-     * Enables auto merge on a PR.
-     *
-     * @param {string} pullRequestNodeId GraphQL node ID of the PR.
-     * @returns {Promise<void>}
-     */
-    async enableAutoMergePullRequest(pullRequestNodeId) {
-        const graphqlQuery = `
-            mutation(
-                $pullRequestNodeId: ID!
-            ) {
-                enablePullRequestAutoMerge(
-                    input: {
-                        pullRequestId: $pullRequestNodeId
-                        mergeMethod: MERGE
-                    }
-                ) {
-                    clientMutationId
-                }
-            }
-        `;
-        
-        await this.#octokit.graphql(graphqlQuery, {
-            owner: this.#owner,
-            repo: this.#repo,
-            pullRequestNodeId,
-        });
+        return data;
     }
 }

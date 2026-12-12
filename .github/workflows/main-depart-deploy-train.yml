@@ -37,7 +37,7 @@ jobs:
     uses: ./.github/workflows/depart-deploy-train.yml
 
     with:
-      target-branch: main
+      base-branch: main
       pull-request-title: Deploy Train To Main
       max-pull-requests: 10
       max-wait-minutes: 0

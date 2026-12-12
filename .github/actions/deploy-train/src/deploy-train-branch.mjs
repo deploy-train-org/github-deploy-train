@@ -3,10 +3,10 @@
  */
 export default class DeployTrainBranch {
     /**
-     * Target branch of the train.
+     * Base branch of the train.
      * @type {string}
      */
-    #targetBranch;
+    #baseBranch;
     
     /**
      * Sorted numbers of the PRs on the train.
@@ -15,19 +15,19 @@ export default class DeployTrainBranch {
     #pullRequestNumbers;
 
     /**
-     * Validates the target branch and the pull request numbers.
+     * Validates the base branch and the pull request numbers.
      *
      * @param {object} fields
-     * @param {string} fields.targetBranch Target branch of the train.
+     * @param {string} fields.baseBranch Base branch of the train.
      * @param {number[]} fields.pullRequestNumbers Numbers of the PRs on the train.
-     * @throws {TypeError} When the target branch is blank or the numbers are empty or not positive integers.
+     * @throws {TypeError} When the base branch is blank or the numbers are empty or not positive integers.
      */
     constructor({
-        targetBranch,
+        baseBranch,
         pullRequestNumbers,
     }) {
-        if (!targetBranch) {
-            throw new TypeError('Target branch cannot be blank');
+        if (!baseBranch) {
+            throw new TypeError('Base branch cannot be blank');
         }
 
         if (!Array.isArray(pullRequestNumbers) || pullRequestNumbers.length === 0) {
@@ -38,7 +38,7 @@ export default class DeployTrainBranch {
             throw new TypeError('Pull request numbers must be positive integers');
         }
 
-        this.#targetBranch = targetBranch;
+        this.#baseBranch = baseBranch;
         this.#pullRequestNumbers = [...pullRequestNumbers].sort((first, second) => first - second);
     }
 
@@ -47,6 +47,6 @@ export default class DeployTrainBranch {
      * @returns {string}
      */
     getName() {
-        return `deploy-train-to-${this.#targetBranch}/prs-${this.#pullRequestNumbers.join('-')}`;
+        return `deploy-train-to-${this.#baseBranch}/prs-${this.#pullRequestNumbers.join('-')}`;
     }
 }

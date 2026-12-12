@@ -1,3 +1,5 @@
+import DeployTrainBranch from './deploy-train-branch.mjs';
+
 /**
  * Boards PRs on a deploy train, enabling auto merge on them.
  */
@@ -10,11 +12,11 @@ export default class BoardDeployTrain {
     #github;
 
     /**
-     * Target branch of the PRs.
+     * Base branch of the PRs.
      *
      * @type {string}
      */
-    #targetBranch;
+    #baseBranch;
 
     /**
      * Title of the train PR.
@@ -35,19 +37,19 @@ export default class BoardDeployTrain {
      *
      * @param {object} options
      * @param {GitHub} options.github GitHub API client.
-     * @param {string} options.targetBranch Target branch of the PRs.
+     * @param {string} options.baseBranch Base branch of the PRs.
      * @param {string} options.pullRequestTitle Title of the train PR.
      * @param {(message: string) => void} options.log Logs a message.
-     * @throws {TypeError} When the target branch or the title is blank.
+     * @throws {TypeError} When the base branch or the title is blank.
      */
     constructor({
         github,
-        targetBranch,
+        baseBranch,
         pullRequestTitle,
         log,
     }) {
-        if (!targetBranch) {
-            throw new TypeError('Target branch cannot be blank');
+        if (!baseBranch) {
+            throw new TypeError('Base branch cannot be blank');
         }
 
         if (!pullRequestTitle) {
@@ -55,7 +57,7 @@ export default class BoardDeployTrain {
         }
 
         this.#github = github;
-        this.#targetBranch = targetBranch;
+        this.#baseBranch = baseBranch;
         this.#pullRequestTitle = pullRequestTitle;
         this.#log = log;
     }
@@ -79,8 +81,18 @@ export default class BoardDeployTrain {
             };
         }
 
-        const branch = await this.#github.createMergedBranch({
-            targetBranch: this.#targetBranch,
+        const pullRequestNumbers = pullRequests.map(pullRequest => pullRequest.getNumber());
+
+        const deployTrainBranch = new DeployTrainBranch({
+            baseBranch: this.#baseBranch,
+            pullRequestNumbers,
+        });
+
+        const branch = deployTrainBranch.getName();
+
+        await this.#github.createMergedBranch({
+            baseBranch: this.#baseBranch,
+            branch,
             pullRequests,
         });
 
@@ -92,7 +104,7 @@ export default class BoardDeployTrain {
 
         const openedPullRequest = await this.#github.openPullRequest({
             head: branch,
-            targetBranch: this.#targetBranch,
+            baseBranch: this.#baseBranch,
             pullRequestTitle: this.#pullRequestTitle,
             pullRequestBody,
         });
