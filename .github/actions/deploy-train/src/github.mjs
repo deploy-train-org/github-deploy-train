@@ -1,5 +1,6 @@
 import * as github from '@actions/github';
 import { enableAutoMergeMutation } from './graphql.mjs';
+import PullRequest from './pull-request.mjs';
 
 function getRepository() {
     return github.context.repo;
@@ -244,7 +245,7 @@ export async function enableAutoMergePullRequest({
 }
 
 function fromPullRequest(pullRequest) {
-    return {
+    return new PullRequest({
         nodeId: pullRequest.node_id,
         number: pullRequest.number,
         title: pullRequest.title,
@@ -253,5 +254,5 @@ function fromPullRequest(pullRequest) {
         branch: pullRequest.head.ref,
         mergeable: pullRequest.mergeable,
         hasAutoMerge: pullRequest.auto_merge !== null,
-    };
+    });
 }
