@@ -231,16 +231,14 @@ export default class GitHub {
         pullRequestTitle,
         pullRequestBody,
     }) {
-        const { data: pullRequest } = await this.#octokit.rest.pulls.create({
-            owner: this.#owner,
-            repo: this.#repo,
+        const number = await this.#createPullRequest({
             head,
-            base: baseBranch,
-            title: pullRequestTitle,
-            body: pullRequestBody,
+            baseBranch,
+            pullRequestTitle,
+            pullRequestBody,
         });
 
-        return this.findPullRequestByNumber(pullRequest.number);
+        return this.findPullRequestByNumber(number);
     }
 
     /**
@@ -474,6 +472,34 @@ export default class GitHub {
             ref: `refs/heads/${branch}`,
             sha,
         });
+    }
+
+    /**
+     * Creates a PR.
+     *
+     * @param {object} options
+     * @param {string} options.head Head branch.
+     * @param {string} options.baseBranch Base branch of the PR.
+     * @param {string} options.pullRequestTitle PR title.
+     * @param {string} options.pullRequestBody PR body.
+     * @returns {Promise<number>} Number of the PR.
+     */
+    async #createPullRequest({
+        head,
+        baseBranch,
+        pullRequestTitle,
+        pullRequestBody,
+    }) {
+        const { data: pullRequest } = await this.#octokit.rest.pulls.create({
+            owner: this.#owner,
+            repo: this.#repo,
+            head,
+            base: baseBranch,
+            title: pullRequestTitle,
+            body: pullRequestBody,
+        });
+
+        return pullRequest.number;
     }
 
     /**

@@ -88,7 +88,7 @@ it('creates the train branch and PR for several PRs', async () => {
         head: trainBranch,
         baseBranch: 'main',
         pullRequestTitle: 'Train',
-        pullRequestBody: '- #1 Title 1\n- #2 Title 2\n- #3 Title 3',
+        pullRequestBody: '- #1\n- #2\n- #3',
     });
     expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith('node-99');
     expect(addedLabels()).toEqual([[1, 'On Deploy Train'], [2, 'On Deploy Train'], [3, 'On Deploy Train']]);
@@ -104,7 +104,7 @@ it('opens the body of the train PR with the header', async () => {
     await boardDeployTrain.board([pullRequest(1), pullRequest(2)]);
 
     expect(github.openPullRequest).toHaveBeenCalledWith(expect.objectContaining({
-        pullRequestBody: 'Decoupled from #7\n\n- #1 Title 1\n- #2 Title 2',
+        pullRequestBody: 'Decoupled from #7\n\n- #1\n- #2',
     }));
 });
 
@@ -135,7 +135,7 @@ describe('merge conflicts', () => {
         expect(github.createMergedBranch).toHaveBeenCalledTimes(1);
         expect(github.deleteBranch).not.toHaveBeenCalled();
         expect(github.openPullRequest).toHaveBeenCalledWith(expect.objectContaining({
-            pullRequestBody: '- #1 Title 1\n- #3 Title 3',
+            pullRequestBody: '- #1\n- #3',
         }));
         expect(addedLabels()).toEqual([[1, 'On Deploy Train'], [3, 'On Deploy Train']]);
         expect(log).toHaveBeenCalledWith('Merge conflict on #2, skipping it');
@@ -158,7 +158,7 @@ describe('merge conflicts', () => {
         expect(log).toHaveBeenCalledWith('Merge conflict on #2, skipping it');
         expect(log).toHaveBeenCalledWith('Merge conflict on #4, skipping it');
         expect(github.openPullRequest).toHaveBeenCalledWith(expect.objectContaining({
-            pullRequestBody: '- #1 Title 1\n- #3 Title 3',
+            pullRequestBody: '- #1\n- #3',
         }));
     });
 

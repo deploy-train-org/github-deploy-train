@@ -227,7 +227,7 @@ export default class BoardDeployTrain {
     }
 
     /**
-     * Opens the PR of the train, listing the boarded PRs in its body.
+     * Opens the PR of the train, listing the numbers of the boarded PRs in its body.
      *
      * @param {object} options
      * @param {string} options.branch Branch of the train.
@@ -239,7 +239,7 @@ export default class BoardDeployTrain {
         pullRequests,
     }) {
         const pullRequestList = pullRequests
-            .map(pullRequest => `- #${pullRequest.getNumber()} ${pullRequest.getTitle()}`)
+            .map(pullRequest => `- #${pullRequest.getNumber()}`)
             .join('\n');
 
         const pullRequestBody = this.#pullRequestHeader === null
