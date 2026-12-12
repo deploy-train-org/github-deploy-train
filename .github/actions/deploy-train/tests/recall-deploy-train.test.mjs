@@ -51,6 +51,7 @@ it('does nothing when there is no open train', async () => {
 
     expect(github.findPullRequestByNumber).not.toHaveBeenCalled();
     expect(github.closeOpenPullRequests).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith('No open deploy trains to main, nothing to recall');
 });
 
 it('keeps a train that does not conflict', async () => {
@@ -62,6 +63,7 @@ it('keeps a train that does not conflict', async () => {
 
     expect(github.closeOpenPullRequests).not.toHaveBeenCalled();
     expect(github.deleteBranch).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith(`Keeping ${trainBranch}, it does not conflict with main`);
 });
 
 it('recalls a train that conflicts and frees its PRs', async () => {
@@ -90,6 +92,7 @@ it('keeps a train whose mergeability is still unknown', async () => {
     await recallDeployTrain.recall();
 
     expect(github.closeOpenPullRequests).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith(`Keeping ${trainBranch}, GitHub has not computed whether it conflicts with main`);
 });
 
 it('rejects a blank base branch', () => {

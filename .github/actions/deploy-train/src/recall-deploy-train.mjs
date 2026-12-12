@@ -57,13 +57,41 @@ export default class RecallDeployTrain {
     async recall() {
         const trainPullRequests = await this.#listOpenTrainPullRequests();
 
+        if (trainPullRequests.length === 0) {
+            this.#log(`No open deploy trains to ${this.#baseBranch}, nothing to recall`);
+
+            return;
+        }
+
         for (const trainPullRequest of trainPullRequests) {
             const current = await this.#github.findPullRequestByNumber(trainPullRequest.getNumber());
 
-            if (current.hasConflict()) {
-                await this.#recallTrain(current);
-            }
+            await this.#recallIfConflicting(current);
         }
+    }
+
+    /**
+     * Recalls the train when it conflicts with the base branch, and logs why it is kept otherwise.
+     *
+     * @param {PullRequest} trainPullRequest PR of the train as last fetched.
+     * @returns {Promise<void>}
+     */
+    async #recallIfConflicting(trainPullRequest) {
+        if (trainPullRequest.hasConflict()) {
+            await this.#recallTrain(trainPullRequest);
+
+            return;
+        }
+
+        const branch = trainPullRequest.getBranch();
+
+        if (trainPullRequest.getMergeable() === null) {
+            this.#log(`Keeping ${branch}, GitHub has not computed whether it conflicts with ${this.#baseBranch}`);
+
+            return;
+        }
+
+        this.#log(`Keeping ${branch}, it does not conflict with ${this.#baseBranch}`);
     }
 
     /**
