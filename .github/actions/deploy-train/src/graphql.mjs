@@ -1,44 +1,7 @@
-export const searchPullRequestsQuery = `
-    query(
-        $search: String!
-        $maxPullRequests: Int!
-    ) {
-        search(
-            query: $search
-            type: ISSUE
-            first: $maxPullRequests
-        ) {
-            nodes {
-                ... on PullRequest {
-                    id
-                    number
-                    title
-                    url
-                    headRefName
-                    headRefOid
-                    autoMergeRequest {
-                        enabledAt
-                    }
-                }
-            }
-        }
-    }
-`;
-
-export const mergeStateStatusQuery = `
-    query(
-        $pullRequestId: ID!
-    ) {
-        node(
-            id: $pullRequestId
-        ) {
-            ... on PullRequest {
-                mergeStateStatus
-            }
-        }
-    }
-`;
-
+/**
+ * Enables auto merge on a PR.
+ * @type {string}
+ */
 export const enableAutoMergeMutation = `
     mutation(
         $pullRequestNodeId: ID!

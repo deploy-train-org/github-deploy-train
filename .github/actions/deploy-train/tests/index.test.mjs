@@ -9,12 +9,18 @@ const core = {
     error: jest.fn(),
     info: jest.fn(),
 };
-const departDeployTrain = jest.fn();
-const decoupleDeployTrain = jest.fn();
+const depart = jest.fn();
+const DepartDeployTrain = jest.fn();
+const decouple = jest.fn();
+const DecoupleDeployTrain = jest.fn();
+const GitHub = jest.fn(function (options) {
+    this.options = options;
+});
 
 jest.unstable_mockModule('@actions/core', () => core);
-jest.unstable_mockModule('../src/depart-deploy-train.mjs', () => ({ default: departDeployTrain }));
-jest.unstable_mockModule('../src/decouple-deploy-train.mjs', () => ({ default: decoupleDeployTrain }));
+jest.unstable_mockModule('../src/github.mjs', () => ({ default: GitHub }));
+jest.unstable_mockModule('../src/depart-deploy-train.mjs', () => ({ default: DepartDeployTrain }));
+jest.unstable_mockModule('../src/decouple-deploy-train.mjs', () => ({ default: DecoupleDeployTrain }));
 
 const inputs = {
     mode: 'depart',
@@ -38,6 +44,12 @@ function runAction() {
 beforeEach(() => {
     jest.resetAllMocks();
     core.getInput.mockImplementation(name => inputs[name]);
+    DecoupleDeployTrain.mockImplementation(function () {
+        this.decouple = decouple;
+    });
+    DepartDeployTrain.mockImplementation(function () {
+        this.depart = depart;
+    });
 });
 
 it('departs and sets every output', async () => {
@@ -52,7 +64,7 @@ it('departs and sets every output', async () => {
         hasAutoMerge: false,
     };
     const pullRequests = [new PullRequest(fields)];
-    departDeployTrain.mockResolvedValue({
+    depart.mockResolvedValue({
         pullRequests,
         branch: 'train-branch',
         pullRequestUrl: 'https://example.com/train',
@@ -60,8 +72,9 @@ it('departs and sets every output', async () => {
 
     await runAction();
 
-    expect(departDeployTrain).toHaveBeenCalledWith({
-        token: 'token',
+    expect(GitHub).toHaveBeenCalledWith({ token: 'token' });
+    expect(DepartDeployTrain).toHaveBeenCalledWith({
+        github: expect.any(GitHub),
         label: 'Ready',
         pullRequestTitle: 'Train',
         targetBranch: 'main',
@@ -76,7 +89,7 @@ it('departs and sets every output', async () => {
 });
 
 it('skips the optional outputs when they are missing', async () => {
-    departDeployTrain.mockResolvedValue({ pullRequests: [] });
+    depart.mockResolvedValue({ pullRequests: [] });
 
     await runAction();
 
@@ -89,12 +102,13 @@ it('decouples a failed train', async () => {
 
     await runAction();
 
-    expect(decoupleDeployTrain).toHaveBeenCalledWith({
-        token: 'token',
+    expect(DecoupleDeployTrain).toHaveBeenCalledWith({
+        github: expect.any(GitHub),
         targetBranch: 'main',
         failedTrainBranch: 'failed',
         log: core.info,
     });
+    expect(decouple).toHaveBeenCalledTimes(1);
 });
 
 it('fails on an unknown mode', async () => {

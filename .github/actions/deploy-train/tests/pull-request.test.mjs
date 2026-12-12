@@ -12,7 +12,9 @@ const validFields = {
 };
 
 it.each([true, false, null])('accepts mergeable %s', mergeable => {
-    expect(new PullRequest({ ...validFields, mergeable }).getMergeable()).toBe(mergeable);
+    const pullRequest = new PullRequest({ ...validFields, mergeable });
+
+    expect(pullRequest.getMergeable()).toBe(mergeable);
 });
 
 const blankMessages = {

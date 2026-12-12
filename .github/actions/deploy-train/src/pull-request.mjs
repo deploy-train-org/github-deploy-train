@@ -1,13 +1,62 @@
+/**
+ * A pull request with validated, read only fields.
+ */
 export default class PullRequest {
+    /**
+     * GraphQL node ID.
+     * @type {string}
+     */
     #nodeId;
+    /**
+     * Pull request number.
+     * @type {number}
+     */
     #number;
+    /**
+     * Pull request title.
+     * @type {string}
+     */
     #title;
+    /**
+     * Pull request web URL.
+     * @type {string}
+     */
     #url;
+    /**
+     * Head commit SHA.
+     * @type {string}
+     */
     #sha;
+    /**
+     * Head branch name.
+     * @type {string}
+     */
     #branch;
+    /**
+     * Whether it can be merged, null while GitHub computes it.
+     * @type {boolean | null}
+     */
     #mergeable;
+    /**
+     * Whether auto merge is enabled.
+     * @type {boolean}
+     */
     #hasAutoMerge;
 
+    /**
+     * Validates the fields and stores them.
+     *
+     * @param {object} fields
+     * @param {string} fields.nodeId GraphQL node ID.
+     * @param {number} fields.number Pull request number.
+     * @param {string} fields.title Pull request title.
+     * @param {string} fields.url Pull request web URL.
+     * @param {string} fields.sha Head commit SHA.
+     * @param {string} fields.branch Head branch name.
+     * @param {boolean | null} fields.mergeable Whether it can be merged.
+     * @param {boolean} fields.hasAutoMerge Whether auto merge is enabled.
+     * @throws {TypeError} When a field is blank or has the wrong type.
+     */
     constructor({
         nodeId,
         number,
@@ -60,34 +109,66 @@ export default class PullRequest {
         this.#hasAutoMerge = hasAutoMerge;
     }
 
+    /**
+     * Returns the GraphQL node ID.
+     * @returns {string}
+     */
     getNodeId() {
         return this.#nodeId;
     }
 
+    /**
+     * Returns the pull request number.
+     * @returns {number}
+     */
     getNumber() {
         return this.#number;
     }
 
+    /**
+     * Returns the title.
+     * @returns {string}
+     */
     getTitle() {
         return this.#title;
     }
 
+    /**
+     * Returns the web URL.
+     * @returns {string}
+     */
     getUrl() {
         return this.#url;
     }
 
+    /**
+     * Returns the head commit SHA.
+     * @returns {string}
+     */
     getSha() {
         return this.#sha;
     }
 
+    /**
+     * Returns the head branch name.
+     * @returns {string}
+     */
     getBranch() {
         return this.#branch;
     }
 
+    /**
+     * Returns whether it can be merged, or null when unknown.
+     * @returns {boolean | null}
+     */
     getMergeable() {
         return this.#mergeable;
     }
 
+    /**
+     * Returns whether auto merge is enabled.
+     * @returns {boolean}
+     */
     getHasAutoMerge() {
         return this.#hasAutoMerge;
     }
