@@ -245,6 +245,48 @@ describe('findPullRequestByNumber', () => {
     });
 });
 
+describe('findPullRequestByNumber mergeability', () => {
+    beforeEach(() => {
+        jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
+    it('fetches an open PR again until GitHub computes whether it can be merged', async () => {
+        octokit.rest.pulls.get
+            .mockResolvedValueOnce({ data: rawPullRequest(7, { mergeable: null }) })
+            .mockResolvedValueOnce({ data: rawPullRequest(7, { mergeable: false }) });
+
+        const promise = gitHub.findPullRequestByNumber(7);
+        await jest.advanceTimersByTimeAsync(10 * 1000);
+        const result = await promise;
+
+        expect(octokit.rest.pulls.get).toHaveBeenCalledTimes(2);
+        expect(result.hasConflict()).toBe(true);
+    });
+
+    it('gives up after twelve attempts and returns the last fetch', async () => {
+        octokit.rest.pulls.get.mockResolvedValue({ data: rawPullRequest(7, { mergeable: null }) });
+
+        const promise = gitHub.findPullRequestByNumber(7);
+        await jest.advanceTimersByTimeAsync(12 * 10 * 1000);
+        const result = await promise;
+
+        expect(octokit.rest.pulls.get).toHaveBeenCalledTimes(12);
+        expect(result.hasConflict()).toBe(false);
+    });
+
+    it('does not wait for a PR that is not open', async () => {
+        octokit.rest.pulls.get.mockResolvedValue({ data: rawPullRequest(7, { mergeable: null, state: 'closed' }) });
+
+        await gitHub.findPullRequestByNumber(7);
+
+        expect(octokit.rest.pulls.get).toHaveBeenCalledTimes(1);
+    });
+});
+
 describe('findPullRequestsByNumbers', () => {
     it('fetches each PR in order', async () => {
         octokit.rest.pulls.get.mockImplementation(async ({ pull_number }) => ({

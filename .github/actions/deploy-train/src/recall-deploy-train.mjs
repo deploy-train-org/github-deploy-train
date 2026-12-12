@@ -1,6 +1,5 @@
 import BoardDeployTrain from './board-deploy-train.mjs';
 import DeployTrainBranch from './deploy-train-branch.mjs';
-import sleep from './sleep.mjs';
 
 /**
  * Calls back the open trains that conflict with the base branch, so that their PRs can board again.
@@ -26,20 +25,6 @@ export default class RecallDeployTrain {
      * @type {(message: string) => void}
      */
     #log;
-
-    /**
-     * How many times to look for the mergeability of a train before giving up.
-     *
-     * @type {number}
-     */
-    #maxAttempts = 12;
-
-    /**
-     * Milliseconds between the looks for the mergeability of a train.
-     *
-     * @type {number}
-     */
-    #pollIntervalMilliseconds = 10 * 1000;
 
     /**
      * Validates the options and stores them.
@@ -73,10 +58,7 @@ export default class RecallDeployTrain {
         const trainPullRequests = await this.#listOpenTrainPullRequests();
 
         for (const trainPullRequest of trainPullRequests) {
-            const current = await this.#fetchWithKnownMergeability({
-                number: trainPullRequest.getNumber(),
-                attemptsLeft: this.#maxAttempts,
-            });
+            const current = await this.#github.findPullRequestByNumber(trainPullRequest.getNumber());
 
             if (current.hasConflict()) {
                 await this.#recallTrain(current);
@@ -96,32 +78,6 @@ export default class RecallDeployTrain {
             branch: pullRequest.getBranch(),
             baseBranch: this.#baseBranch,
         }));
-    }
-
-    /**
-     * Fetches a PR again until GitHub has computed whether it can be merged, or until the attempts end.
-     *
-     * @param {object} options
-     * @param {number} options.number Pull request number.
-     * @param {number} options.attemptsLeft Attempts left.
-     * @returns {Promise<PullRequest>}
-     */
-    async #fetchWithKnownMergeability({
-        number,
-        attemptsLeft,
-    }) {
-        const pullRequest = await this.#github.findPullRequestByNumber(number);
-
-        if (pullRequest.isMergeabilityKnown() || attemptsLeft <= 1) {
-            return pullRequest;
-        }
-
-        await sleep(this.#pollIntervalMilliseconds);
-
-        return this.#fetchWithKnownMergeability({
-            number,
-            attemptsLeft: attemptsLeft - 1,
-        });
     }
 
     /**

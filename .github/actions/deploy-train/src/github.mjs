@@ -2,6 +2,7 @@ import * as github from '@actions/github';
 import Commit from './commit.mjs';
 import GitHubSearchQuery from './github-search-query.mjs';
 import PullRequest from './pull-request.mjs';
+import sleep from './sleep.mjs';
 
 /**
  * GitHub API client bound to the current repository.
@@ -24,6 +25,18 @@ export default class GitHub {
      * @type {string}
      */
     #repo;
+
+    /**
+     * How many times to fetch an open PR whose mergeability is not computed yet before giving up.
+     * @type {number}
+     */
+    #mergeabilityMaxAttempts = 12;
+
+    /**
+     * Milliseconds between the fetches of a PR whose mergeability is not computed yet.
+     * @type {number}
+     */
+    #mergeabilityIntervalMilliseconds = 10 * 1000;
 
     /**
      * Creates the client and reads the current repository.
@@ -229,12 +242,16 @@ export default class GitHub {
 
     /**
      * Fetches a PR as a PullRequest.
+     * An open PR whose mergeability GitHub has not computed yet is fetched again until it is, or until the attempts end.
      *
      * @param {number} pullRequestNumber Pull request number.
      * @returns {Promise<PullRequest>}
      */
     async findPullRequestByNumber(pullRequestNumber) {
-        const pullRequest = await this.#fetchPullRequest(pullRequestNumber);
+        const pullRequest = await this.#fetchPullRequestWithComputedMergeability({
+            number: pullRequestNumber,
+            attemptsLeft: this.#mergeabilityMaxAttempts,
+        });
 
         return new PullRequest({
             nodeId: pullRequest.node_id,
@@ -379,6 +396,32 @@ export default class GitHub {
         });
 
         return data;
+    }
+
+    /**
+     * Fetches a PR again while it is open and GitHub has not computed whether it can be merged.
+     *
+     * @param {object} options
+     * @param {number} options.number Pull request number.
+     * @param {number} options.attemptsLeft Attempts left.
+     * @returns {Promise<object>} Raw pull request.
+     */
+    async #fetchPullRequestWithComputedMergeability({
+        number,
+        attemptsLeft,
+    }) {
+        const pullRequest = await this.#fetchPullRequest(number);
+
+        if (pullRequest.state !== 'open' || pullRequest.mergeable !== null || attemptsLeft <= 1) {
+            return pullRequest;
+        }
+
+        await sleep(this.#mergeabilityIntervalMilliseconds);
+
+        return this.#fetchPullRequestWithComputedMergeability({
+            number,
+            attemptsLeft: attemptsLeft - 1,
+        });
     }
 
     /**

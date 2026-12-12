@@ -82,34 +82,13 @@ it('recalls a train that conflicts and frees its PRs', async () => {
     expect(log).toHaveBeenCalledWith(`Recalled ${trainBranch}, 2 PRs can board again`);
 });
 
-it('looks again until GitHub computes whether the train can be merged', async () => {
-    jest.useFakeTimers();
-    github.listOpenPullRequests.mockResolvedValue([train(10)]);
-    github.findPullRequestByNumber
-        .mockResolvedValueOnce(train(10, { mergeable: null }))
-        .mockResolvedValueOnce(train(10, { mergeable: false }));
-    github.listMergedPullRequests.mockResolvedValue([pullRequest(1)]);
-    const recallDeployTrain = new RecallDeployTrain({ github, baseBranch: 'main', log });
-
-    const promise = recallDeployTrain.recall();
-    await jest.advanceTimersByTimeAsync(10 * 1000);
-    await promise;
-
-    expect(github.findPullRequestByNumber).toHaveBeenCalledTimes(2);
-    expect(github.deleteBranch).toHaveBeenCalledWith(trainBranch);
-});
-
-it('gives up and keeps the train when the mergeability never shows up', async () => {
-    jest.useFakeTimers();
+it('keeps a train whose mergeability is still unknown', async () => {
     github.listOpenPullRequests.mockResolvedValue([train(10)]);
     github.findPullRequestByNumber.mockResolvedValue(train(10, { mergeable: null }));
     const recallDeployTrain = new RecallDeployTrain({ github, baseBranch: 'main', log });
 
-    const promise = recallDeployTrain.recall();
-    await jest.advanceTimersByTimeAsync(12 * 10 * 1000);
-    await promise;
+    await recallDeployTrain.recall();
 
-    expect(github.findPullRequestByNumber).toHaveBeenCalledTimes(12);
     expect(github.closeOpenPullRequests).not.toHaveBeenCalled();
 });
 
