@@ -48,6 +48,6 @@ jobs:
     with:
       failed-train-branch: ${{ github.head_ref }}
       base-branch: ${{ github.base_ref }}
-      pull-request-title: Decoupled Deploy Train
+      pull-request-title: Decoupled Deploy Train To ${{ github.base_ref == 'qa' && 'QA' || 'Main' }}
     secrets:
       token: ${{ secrets.DEPLOY_TRAIN_TOKEN }}
