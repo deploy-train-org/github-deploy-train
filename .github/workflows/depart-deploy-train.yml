@@ -47,10 +47,9 @@ jobs:
         with:
           node-version: 20
           cache: npm
-          cache-dependency-path: .github/actions/deploy-train/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Install dependencies
-        working-directory: .github/actions/deploy-train
         run: npm ci
 
       - name: Depart Deploy Train

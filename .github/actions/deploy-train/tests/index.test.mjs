@@ -1,0 +1,95 @@
+import { jest } from '@jest/globals';
+
+const core = {
+    getInput: jest.fn(),
+    setOutput: jest.fn(),
+    setFailed: jest.fn(),
+    error: jest.fn(),
+    info: jest.fn(),
+};
+const departDeployTrain = jest.fn();
+const decoupleDeployTrain = jest.fn();
+
+jest.unstable_mockModule('@actions/core', () => core);
+jest.unstable_mockModule('../src/depart-deploy-train.mjs', () => ({ default: departDeployTrain }));
+jest.unstable_mockModule('../src/decouple-deploy-train.mjs', () => ({ default: decoupleDeployTrain }));
+
+const inputs = {
+    mode: 'depart',
+    token: 'token',
+    label: 'Ready',
+    'pull-request-title': 'Train',
+    'target-branch': 'main',
+    'max-pull-requests': '5',
+    'max-wait-minutes': '2',
+    'failed-train-branch': 'failed',
+};
+
+let importCount = 0;
+
+function runAction() {
+    importCount += 1;
+
+    return import(`../src/index.mjs?run=${importCount}`);
+}
+
+beforeEach(() => {
+    jest.resetAllMocks();
+    core.getInput.mockImplementation(name => inputs[name]);
+});
+
+it('departs and sets every output', async () => {
+    const pullRequests = [{ number: 1 }];
+    departDeployTrain.mockResolvedValue({
+        pullRequests,
+        branch: 'train-branch',
+        pullRequestUrl: 'https://example.com/train',
+    });
+
+    await runAction();
+
+    expect(departDeployTrain).toHaveBeenCalledWith({
+        token: 'token',
+        label: 'Ready',
+        pullRequestTitle: 'Train',
+        targetBranch: 'main',
+        maxPullRequests: 5,
+        maxWaitMinutes: 2,
+        log: core.info,
+    });
+    expect(core.getInput).toHaveBeenCalledWith('token', { required: true });
+    expect(core.setOutput).toHaveBeenCalledWith('pull-requests', JSON.stringify(pullRequests));
+    expect(core.setOutput).toHaveBeenCalledWith('branch', 'train-branch');
+    expect(core.setOutput).toHaveBeenCalledWith('pull-request-url', 'https://example.com/train');
+});
+
+it('skips the optional outputs when they are missing', async () => {
+    departDeployTrain.mockResolvedValue({ pullRequests: [] });
+
+    await runAction();
+
+    expect(core.setOutput).toHaveBeenCalledTimes(1);
+    expect(core.setOutput).toHaveBeenCalledWith('pull-requests', '[]');
+});
+
+it('decouples a failed train', async () => {
+    inputs.mode = 'decouple';
+
+    await runAction();
+
+    expect(decoupleDeployTrain).toHaveBeenCalledWith({
+        token: 'token',
+        targetBranch: 'main',
+        failedTrainBranch: 'failed',
+        log: core.info,
+    });
+});
+
+it('fails on an unknown mode', async () => {
+    inputs.mode = 'other';
+
+    await runAction();
+
+    expect(core.error).toHaveBeenCalledWith(expect.stringContaining('Error: Unknown mode other'));
+    expect(core.setFailed).toHaveBeenCalledWith('Unknown mode other, expected depart or decouple');
+});

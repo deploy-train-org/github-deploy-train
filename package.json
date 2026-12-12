@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "workspaces": [
+    ".github/actions/deploy-train"
+  ]
+}
