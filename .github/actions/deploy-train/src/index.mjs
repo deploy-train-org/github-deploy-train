@@ -4,6 +4,7 @@ import GitHub from './github.mjs';
 import DecoupleDeployTrain from './decouple-deploy-train.mjs';
 import DepartDeployTrain from './depart-deploy-train.mjs';
 import RecallDeployTrain from './recall-deploy-train.mjs';
+import ClearDeployTrainLabels from './clear-deploy-train-labels.mjs';
 
 /**
  * Reads a required action input.
@@ -105,6 +106,21 @@ async function recall() {
 }
 
 /**
+ * Runs clear mode.
+ *
+ * @returns {Promise<void>}
+ */
+async function clear() {
+    const clearDeployTrainLabels = new ClearDeployTrainLabels({
+        github: new GitHub(getRequiredInput('token')),
+        label: getRequiredInput('label'),
+        log: core.info,
+    });
+
+    await clearDeployTrainLabels.clear(Number(getRequiredInput('pull-request-number')));
+}
+
+/**
  * Runs the mode given by the input.
  *
  * @returns {Promise<void>}
@@ -123,8 +139,11 @@ async function run() {
         case 'recall':
             return recall();
 
+        case 'clear':
+            return clear();
+
         default:
-            throw new Error(`Unknown mode ${mode}, expected depart, decouple or recall`);
+            throw new Error(`Unknown mode ${mode}, expected depart, decouple, recall or clear`);
     }
 }
 
