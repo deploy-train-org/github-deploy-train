@@ -32,6 +32,21 @@ export default class DeployTrainBranch {
     }
 
     /**
+     * Tells whether a branch name is the name of a train branch of a base branch.
+     *
+     * @param {object} options
+     * @param {string} options.branch Branch name.
+     * @param {string} options.baseBranch Base branch of the train.
+     * @returns {boolean}
+     */
+    static isTrainBranch({
+        branch,
+        baseBranch,
+    }) {
+        return branch.startsWith(`deploy-train-to-${baseBranch}/`);
+    }
+
+    /**
      * Returns the branch name, as the base branch followed by the creation time.
      *
      * @returns {string}

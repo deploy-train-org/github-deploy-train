@@ -99,6 +99,26 @@ describe('searchPullRequests', () => {
     });
 });
 
+describe('listOpenPullRequests', () => {
+    it('lists the open PRs of the base branch', async () => {
+        octokit.rest.pulls.list.mockResolvedValue({ data: [{ number: 4 }, { number: 5 }] });
+        octokit.rest.pulls.get.mockImplementation(async ({ pull_number }) => ({
+            data: rawPullRequest(pull_number),
+        }));
+
+        const result = await gitHub.listOpenPullRequests('main');
+
+        expect(octokit.rest.pulls.list).toHaveBeenCalledWith({
+            owner: 'octo',
+            repo: 'train',
+            state: 'open',
+            base: 'main',
+            per_page: 100,
+        });
+        expect(result.map(pullRequest => pullRequest.getNumber())).toEqual([4, 5]);
+    });
+});
+
 describe('createMergedBranch', () => {
     const pullRequests = [7, 3].map(number => new PullRequest({
         nodeId: `node-${number}`,

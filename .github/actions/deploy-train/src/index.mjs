@@ -3,6 +3,7 @@ import * as core from '@actions/core';
 import GitHub from './github.mjs';
 import DecoupleDeployTrain from './decouple-deploy-train.mjs';
 import DepartDeployTrain from './depart-deploy-train.mjs';
+import RecallDeployTrain from './recall-deploy-train.mjs';
 
 /**
  * Reads a required action input.
@@ -89,6 +90,21 @@ async function decouple() {
 }
 
 /**
+ * Runs recall mode.
+ *
+ * @returns {Promise<void>}
+ */
+async function recall() {
+    const recallDeployTrain = new RecallDeployTrain({
+        github: new GitHub(getRequiredInput('token')),
+        baseBranch: getRequiredInput('base-branch'),
+        log: core.info,
+    });
+
+    await recallDeployTrain.recall();
+}
+
+/**
  * Runs the mode given by the input.
  *
  * @returns {Promise<void>}
@@ -104,8 +120,11 @@ async function run() {
         case 'decouple':
             return decouple();
 
+        case 'recall':
+            return recall();
+
         default:
-            throw new Error(`Unknown mode ${mode}, expected depart or decouple`);
+            throw new Error(`Unknown mode ${mode}, expected depart, decouple or recall`);
     }
 }
 

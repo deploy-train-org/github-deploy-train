@@ -1,14 +1,5 @@
 import BoardDeployTrain from './board-deploy-train.mjs';
-
-/**
- * Resolves after the given milliseconds.
- *
- * @param {number} milliseconds Time to wait.
- * @returns {Promise<void>}
- */
-function sleep(milliseconds) {
-    return new Promise(resolve => setTimeout(resolve, milliseconds));
-}
+import sleep from './sleep.mjs';
 
 /**
  * Boards the eligible PRs on a train and departs.

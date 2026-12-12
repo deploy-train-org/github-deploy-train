@@ -125,12 +125,17 @@ export default class BoardDeployTrain {
     /**
      * Marks the PRs as not on a train, so that they can board again.
      *
-     * @param {PullRequest[]} pullRequests PRs to unmark.
+     * @param {object} options
+     * @param {GitHub} options.github GitHub API client.
+     * @param {PullRequest[]} options.pullRequests PRs to unmark.
      * @returns {Promise<void>}
      */
-    async unboard(pullRequests) {
+    static async unboard({
+        github,
+        pullRequests,
+    }) {
         for (const pullRequest of pullRequests) {
-            await this.#github.removeLabelFromPullRequest({
+            await github.removeLabelFromPullRequest({
                 number: pullRequest.getNumber(),
                 label: BoardDeployTrain.boardedLabel,
             });

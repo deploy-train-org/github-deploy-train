@@ -1,4 +1,4 @@
-name: validate
+name: Validate Workflow
 
 on:
   pull_request:

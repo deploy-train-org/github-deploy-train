@@ -203,9 +203,7 @@ describe('merge conflicts', () => {
 
 describe('unboard', () => {
     it('removes the label from each PR', async () => {
-        const boardDeployTrain = new BoardDeployTrain({ ...options, log });
-
-        await boardDeployTrain.unboard([pullRequest(1), pullRequest(2)]);
+        await BoardDeployTrain.unboard({ github, pullRequests: [pullRequest(1), pullRequest(2)] });
 
         expect(github.removeLabelFromPullRequest.mock.calls).toEqual([
             [{ number: 1, label: 'On Deploy Train' }],

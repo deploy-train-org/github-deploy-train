@@ -1,0 +1,40 @@
+name: Recall Deploy Train
+
+on:
+  push:
+    branches:
+      - main
+      - qa
+
+concurrency:
+  group: deploy-train-${{ github.ref_name }}
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  recall-deploy-train:
+    name: Recall Deploy Train
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Recall Conflicting Trains
+        uses: ./.github/actions/deploy-train
+        with:
+          mode: recall
+          token: ${{ secrets.DEPLOY_TRAIN_TOKEN }}
+          base-branch: ${{ github.ref_name }}

@@ -108,7 +108,10 @@ export default class DecoupleDeployTrain {
 
         await this.#deleteFailedTrainBranch();
 
-        await this.#boardDeployTrain.unboard(pullRequests);
+        await BoardDeployTrain.unboard({
+            github: this.#github,
+            pullRequests,
+        });
 
         await this.#boardGroups(pullRequests);
     }
