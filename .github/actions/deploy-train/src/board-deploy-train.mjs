@@ -47,6 +47,13 @@ export default class BoardDeployTrain {
     #pullRequestHeader;
 
     /**
+     * Number of times a train that conflicts right after it opens is built again before giving up.
+     *
+     * @type {number}
+     */
+    #maxAttempts = 3;
+
+    /**
      * Logs a message.
      *
      * @type {(message: string) => void}
@@ -89,6 +96,7 @@ export default class BoardDeployTrain {
     /**
      * Enables auto merge directly on a single PR or opens a train PR for several.
      * A PR that conflicts with the others is skipped, and the rest board without it.
+     * A train that conflicts with the base branch right after it opens is built again, up to a limit.
      *
      * @param {PullRequest[]} pullRequests PRs to board.
      * @returns {Promise<{ branch?: string, pullRequestUrl?: string }>} Empty when no PR is left to board.
@@ -112,37 +120,43 @@ export default class BoardDeployTrain {
             };
         }
 
-        const { branch, mergedPullRequests } = await this.#createTrainBranch(pullRequests);
+        for (let attemptNumber = 1; attemptNumber <= this.#maxAttempts; attemptNumber++) {
+            const { branch, mergedPullRequests } = await this.#createTrainBranch(pullRequests);
 
-        if (mergedPullRequests.length < 2) {
-            await this.#github.deleteBranch(branch);
+            if (mergedPullRequests.length < 2) {
+                await this.#github.deleteBranch(branch);
 
-            return this.board(mergedPullRequests);
+                return this.board(mergedPullRequests);
+            }
+
+            this.#log(`Branch ${branch} created with ${mergedPullRequests.length} PRs`);
+
+            const openedPullRequest = await this.#openTrainPullRequest({
+                branch,
+                pullRequests: mergedPullRequests,
+            });
+
+            if (openedPullRequest.hasConflict()) {
+                await this.#recallConflictingTrain(branch);
+
+                continue;
+            }
+
+            await this.#github.enableAutoMergePullRequest(openedPullRequest.getNodeId());
+
+            await this.#labelBoardedPullRequests(mergedPullRequests);
+
+            this.#log(`PR opened: ${openedPullRequest.getUrl()}`);
+
+            return {
+                branch,
+                pullRequestUrl: openedPullRequest.getUrl(),
+            };
         }
 
-        this.#log(`Branch ${branch} created with ${mergedPullRequests.length} PRs`);
+        this.#log(`Giving up, the train conflicted with ${this.#baseBranch} ${this.#maxAttempts} times`);
 
-        const openedPullRequest = await this.#openTrainPullRequest({
-            branch,
-            pullRequests: mergedPullRequests,
-        });
-
-        if (openedPullRequest.hasConflict()) {
-            await this.#recallConflictingTrain(branch);
-
-            return this.board(pullRequests);
-        }
-
-        await this.#github.enableAutoMergePullRequest(openedPullRequest.getNodeId());
-
-        await this.#labelBoardedPullRequests(mergedPullRequests);
-
-        this.#log(`PR opened: ${openedPullRequest.getUrl()}`);
-
-        return {
-            branch,
-            pullRequestUrl: openedPullRequest.getUrl(),
-        };
+        return {};
     }
 
     /**

@@ -241,6 +241,23 @@ describe('train that conflicts right after opening', () => {
     });
 });
 
+describe('train that keeps conflicting right after opening', () => {
+    it('gives up after three attempts and leaves the PRs unboarded', async () => {
+        github.openPullRequest.mockResolvedValue(pullRequest(98, { mergeable: false }));
+
+        const boardDeployTrain = new BoardDeployTrain({ ...options, log });
+
+        const result = await boardDeployTrain.board([pullRequest(1), pullRequest(2)]);
+
+        expect(result).toEqual({});
+        expect(github.createMergedBranch).toHaveBeenCalledTimes(3);
+        expect(github.closeOpenPullRequests).toHaveBeenCalledTimes(3);
+        expect(github.enableAutoMergePullRequest).not.toHaveBeenCalled();
+        expect(github.addLabelToPullRequest).not.toHaveBeenCalled();
+        expect(log).toHaveBeenCalledWith('Giving up, the train conflicted with main 3 times');
+    });
+});
+
 describe('unboard', () => {
     it('removes the label from each PR', async () => {
         await BoardDeployTrain.unboard({ github, pullRequests: [pullRequest(1), pullRequest(2)] });
