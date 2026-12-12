@@ -389,22 +389,6 @@ export default class GitHub {
     }
 
     /**
-     * Fetches the raw PR data.
-     *
-     * @param {number} number Pull request number.
-     * @returns {Promise<object>}
-     */
-    async #fetchPullRequest(number) {
-        const { data } = await this.#octokit.rest.pulls.get({
-            owner: this.#owner,
-            repo: this.#repo,
-            pull_number: number,
-        });
-
-        return data;
-    }
-
-    /**
      * Fetches a PR again while it is open and GitHub has not computed whether it can be merged.
      *
      * @param {object} options
@@ -416,7 +400,11 @@ export default class GitHub {
         number,
         fetchNumber,
     }) {
-        const pullRequest = await this.#fetchPullRequest(number);
+        const { data: pullRequest } = await this.#octokit.rest.pulls.get({
+            owner: this.#owner,
+            repo: this.#repo,
+            pull_number: number,
+        });
 
         if (pullRequest.state !== 'open' || pullRequest.mergeable !== null || fetchNumber >= this.#mergeabilityMaxAttempts) {
             return pullRequest;
@@ -698,10 +686,12 @@ export default class GitHub {
      * @param {number} fetchNumber Ordinal of the fetch just made, starting at one.
      * @returns {Promise<void>}
      */
-    async #waitBeforeFetchingAgain(fetchNumber) {
-        await sleep(Math.min(
+    async #waitBeforeFetchingAgain (fetchNumber) {
+        const sleepInMs = Math.min(
             this.#mergeabilityInitialDelayMilliseconds * 2 ** (fetchNumber - 1),
             this.#mergeabilityMaxDelayMilliseconds,
-        ));
+        );
+
+        await sleep(sleepInMs);
     }
 }
