@@ -63,7 +63,7 @@ createPullRequest()
     local url
 
     randomId=$(newRandomId)
-    branch="test/deploy-train-$randomId"
+    branch="test/scenario-$randomId"
 
     log "Creating $branch with $filePath"
 
@@ -80,8 +80,8 @@ createPullRequest()
     url=$(gh pr create \
         --base "$baseBranch" \
         --head "$branch" \
-        --title "test: deploy train $randomId" \
-        --body "Automated PR for testing the deploy train workflow.")
+        --title "test: scenario $randomId" \
+        --body "Automated PR created by a test scenario.")
 
     echo "${url##*/}"
 }
