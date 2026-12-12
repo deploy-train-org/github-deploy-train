@@ -90,21 +90,23 @@ describe('listEligiblePullRequests', () => {
         expect(result[0].getHasAutoMerge()).toBe(false);
     });
 
-    it('marks pull requests that already have auto merge', async () => {
+    it('skips pull requests that already have auto merge', async () => {
         octokit.rest.search.issuesAndPullRequests.mockResolvedValue({
-            data: { items: [{ number: 3 }] },
+            data: { items: [{ number: 3 }, { number: 4 }] },
         });
-        octokit.rest.pulls.get.mockResolvedValue({
-            data: rawPullRequest(3, { auto_merge: { enabled_by: {} } }),
-        });
+        octokit.rest.pulls.get.mockImplementation(async ({ pull_number }) => ({
+            data: rawPullRequest(pull_number, {
+                auto_merge: pull_number === 3 ? { enabled_by: {} } : null,
+            }),
+        }));
 
-        const [pullRequest] = await gitHub.listEligiblePullRequests({
+        const result = await gitHub.listEligiblePullRequests({
             label: 'Ready',
             baseBranch: 'main',
             maxPullRequests: 5,
         });
 
-        expect(pullRequest.getHasAutoMerge()).toBe(true);
+        expect(result.map(pullRequest => pullRequest.getNumber())).toEqual([4]);
     });
 });
 
@@ -123,8 +125,12 @@ describe('createMergedBranch', () => {
     it('creates the branch from the base branch and merges every PR', async () => {
         octokit.rest.git.getRef.mockResolvedValue({ data: { object: { sha: 'base-sha' } } });
 
-        await gitHub.createMergedBranch({ baseBranch: 'main', branch: 'merged', pullRequests });
+        const result = await gitHub.createMergedBranch({ baseBranch: 'main', branch: 'merged', pullRequests });
 
+        expect(result).toEqual({
+            mergedPullRequests: pullRequests,
+            conflictingPullRequests: [],
+        });
         expect(octokit.rest.git.getRef).toHaveBeenCalledWith({
             owner: 'octo',
             repo: 'train',
@@ -144,6 +150,38 @@ describe('createMergedBranch', () => {
             head: 'sha-7',
             commit_message: 'Merge #7 Seven',
         });
+        expect(octokit.rest.git.deleteRef).not.toHaveBeenCalled();
+    });
+
+    it('keeps merging after a conflict and returns every PR that conflicts', async () => {
+        const conflict = Object.assign(new Error('Merge conflict'), { status: 409 });
+        octokit.rest.git.getRef.mockResolvedValue({ data: { object: { sha: 'base-sha' } } });
+        octokit.rest.repos.merge
+            .mockRejectedValueOnce(conflict)
+            .mockResolvedValueOnce({})
+            .mockRejectedValueOnce(conflict);
+        const three = [...pullRequests, pullRequests[0]];
+
+        const result = await gitHub.createMergedBranch({ baseBranch: 'main', branch: 'merged', pullRequests: three });
+
+        expect(octokit.rest.repos.merge).toHaveBeenCalledTimes(3);
+        expect(result.mergedPullRequests).toEqual([three[1]]);
+        expect(result.conflictingPullRequests).toEqual([three[0], three[2]]);
+        expect(octokit.rest.git.deleteRef).not.toHaveBeenCalled();
+    });
+
+    it('returns the PR that conflicts and keeps the branch', async () => {
+        const conflict = Object.assign(new Error('Merge conflict'), { status: 409 });
+        octokit.rest.git.getRef.mockResolvedValue({ data: { object: { sha: 'base-sha' } } });
+        octokit.rest.repos.merge
+            .mockResolvedValueOnce({})
+            .mockRejectedValueOnce(conflict);
+
+        const result = await gitHub.createMergedBranch({ baseBranch: 'main', branch: 'merged', pullRequests });
+
+        expect(result.mergedPullRequests).toEqual([pullRequests[0]]);
+        expect(result.conflictingPullRequests).toEqual([pullRequests[1]]);
+        expect(octokit.rest.repos.merge).toHaveBeenCalledTimes(2);
         expect(octokit.rest.git.deleteRef).not.toHaveBeenCalled();
     });
 

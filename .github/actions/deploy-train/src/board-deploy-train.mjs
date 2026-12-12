@@ -64,11 +64,18 @@ export default class BoardDeployTrain {
 
     /**
      * Enables auto merge directly on a single PR or opens a train PR for several.
+     * A PR that conflicts with the others is skipped, and the rest board without it.
      *
      * @param {PullRequest[]} pullRequests PRs to board.
-     * @returns {Promise<{ branch?: string, pullRequestUrl: string }>}
+     * @returns {Promise<{ branch?: string, pullRequestUrl?: string }>} Empty when no PR is left to board.
      */
     async board(pullRequests) {
+        if (pullRequests.length === 0) {
+            this.#log('No PR left to board');
+
+            return {};
+        }
+
         if (pullRequests.length === 1) {
             const [pullRequest] = pullRequests;
 
@@ -81,11 +88,19 @@ export default class BoardDeployTrain {
             };
         }
 
-        const branch = await this.#createTrainBranch(pullRequests);
+        const { branch, mergedPullRequests } = await this.#createTrainBranch(pullRequests);
+
+        if (mergedPullRequests.length < 2) {
+            await this.#github.deleteBranch(branch);
+
+            return this.board(mergedPullRequests);
+        }
+
+        this.#log(`Branch ${branch} created with ${mergedPullRequests.length} PRs`);
 
         const openedPullRequest = await this.#openTrainPullRequest({
             branch,
-            pullRequests,
+            pullRequests: mergedPullRequests,
         });
 
         await this.#github.enableAutoMergePullRequest(openedPullRequest.getNodeId());
@@ -102,27 +117,28 @@ export default class BoardDeployTrain {
      * Creates the branch of the train with every PR merged into it.
      *
      * @param {PullRequest[]} pullRequests PRs to merge.
-     * @returns {Promise<string>} Name of the created branch.
+     * @returns {Promise<{ branch: string, mergedPullRequests: PullRequest[] }>} The branch name and the PRs that merged into it.
+     * The PRs that conflict are logged and left out.
      */
     async #createTrainBranch(pullRequests) {
-        const pullRequestNumbers = pullRequests.map(pullRequest => pullRequest.getNumber());
-
-        const deployTrainBranch = new DeployTrainBranch({
-            baseBranch: this.#baseBranch,
-            pullRequestNumbers,
-        });
+        const deployTrainBranch = new DeployTrainBranch(this.#baseBranch);
 
         const branch = deployTrainBranch.getName();
 
-        await this.#github.createMergedBranch({
+        const { mergedPullRequests, conflictingPullRequests } = await this.#github.createMergedBranch({
             baseBranch: this.#baseBranch,
             branch,
             pullRequests,
         });
 
-        this.#log(`Branch ${branch} created with ${pullRequests.length} PRs`);
+        for (const conflictingPullRequest of conflictingPullRequests) {
+            this.#log(`Merge conflict on #${conflictingPullRequest.getNumber()}, skipping it`);
+        }
 
-        return branch;
+        return {
+            branch,
+            mergedPullRequests,
+        };
     }
 
     /**
