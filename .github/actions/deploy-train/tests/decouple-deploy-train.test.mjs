@@ -23,6 +23,8 @@ const github = {
     createMergedBranch: jest.fn(),
     enableAutoMergePullRequest: jest.fn(),
     openPullRequest: jest.fn(),
+    addLabelToPullRequest: jest.fn(),
+    removeLabelFromPullRequest: jest.fn(),
 };
 
 const options = {
@@ -60,6 +62,8 @@ it('splits the PRs found in the merge commits into the decouple factor number of
         comment: expect.any(String),
     });
     expect(github.deleteBranch).toHaveBeenCalledWith('deploy-train-to-main/prs-1-2-3-4-5');
+    expect(github.removeLabelFromPullRequest).toHaveBeenCalledTimes(5);
+    expect(github.addLabelToPullRequest).toHaveBeenCalledTimes(5);
     const groups = github.createMergedBranch.mock.calls.map(([call]) => call.pullRequests.map(item => item.getNumber()));
     expect(groups).toEqual([[1, 2, 3], [4, 5]]);
     expect(github.openPullRequest).toHaveBeenCalledWith(expect.objectContaining({ pullRequestTitle: 'Train title' }));

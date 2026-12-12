@@ -19,7 +19,11 @@ const octokit = {
             compareCommitsWithBasehead: jest.fn(),
             listPullRequestsAssociatedWithCommit: jest.fn(),
         },
-        issues: { createComment: jest.fn() },
+        issues: {
+            createComment: jest.fn(),
+            addLabels: jest.fn(),
+            removeLabel: jest.fn(),
+        },
     },
     graphql: jest.fn(),
     paginate: jest.fn(),
@@ -55,8 +59,8 @@ beforeEach(() => {
     gitHub = new GitHub('token');
 });
 
-describe('listEligiblePullRequests', () => {
-    it('searches, fetches each PR, keeps mergeable ones and limits the count', async () => {
+describe('searchPullRequests', () => {
+    beforeEach(() => {
         octokit.rest.search.issuesAndPullRequests.mockResolvedValue({
             data: { items: [{ number: 1 }, { number: 2 }, { number: 3 }] },
         });
@@ -66,47 +70,32 @@ describe('listEligiblePullRequests', () => {
                 auto_merge: pull_number === 3 ? { enabled_by: {} } : null,
             }),
         }));
+    });
 
-        const result = await gitHub.listEligiblePullRequests({
-            label: 'Ready',
+    it('turns every criterion into a search qualifier', async () => {
+        await gitHub.searchPullRequests({
             baseBranch: 'main',
-            maxPullRequests: 1,
+            label: 'Ready',
+            excludedLabel: 'Done',
+            reviewRequired: false,
+            changesRequested: false,
+            queued: false,
         });
 
         expect(github.getOctokit).toHaveBeenCalledWith('token');
         expect(octokit.rest.search.issuesAndPullRequests).toHaveBeenCalledWith({
-            q: 'repo:octo/train is:pr is:open base:main -review:required -review:changes_requested -is:queued label:"Ready"',
+            q: 'repo:octo/train is:pr is:open base:main label:"Ready" -label:"Done" -review:required -review:changes_requested -is:queued',
             per_page: 100,
         });
-        expect(result).toHaveLength(1);
-        expect(result[0]).toBeInstanceOf(PullRequest);
-        expect(result[0].getNodeId()).toBe('node-1');
-        expect(result[0].getNumber()).toBe(1);
-        expect(result[0].getTitle()).toBe('Title 1');
-        expect(result[0].getUrl()).toBe('https://example.com/1');
-        expect(result[0].getSha()).toBe('sha-1');
-        expect(result[0].getBranch()).toBe('branch-1');
-        expect(result[0].getMergeable()).toBe(true);
-        expect(result[0].getHasAutoMerge()).toBe(false);
     });
 
-    it('skips pull requests that already have auto merge', async () => {
-        octokit.rest.search.issuesAndPullRequests.mockResolvedValue({
-            data: { items: [{ number: 3 }, { number: 4 }] },
-        });
-        octokit.rest.pulls.get.mockImplementation(async ({ pull_number }) => ({
-            data: rawPullRequest(pull_number, {
-                auto_merge: pull_number === 3 ? { enabled_by: {} } : null,
-            }),
-        }));
+    it('returns every PR found, without filtering them', async () => {
+        const result = await gitHub.searchPullRequests({ baseBranch: 'main' });
 
-        const result = await gitHub.listEligiblePullRequests({
-            label: 'Ready',
-            baseBranch: 'main',
-            maxPullRequests: 5,
-        });
-
-        expect(result.map(pullRequest => pullRequest.getNumber())).toEqual([4]);
+        expect(result.map(pullRequest => pullRequest.getNumber())).toEqual([1, 2, 3]);
+        expect(result[0]).toBeInstanceOf(PullRequest);
+        expect(result[1].getMergeable()).toBe(false);
+        expect(result[2].getHasAutoMerge()).toBe(true);
     });
 });
 
@@ -404,6 +393,45 @@ describe('deleteBranch', () => {
             repo: 'train',
             ref: 'heads/train',
         });
+    });
+});
+
+describe('addLabelToPullRequest', () => {
+    it('adds the label to the PR', async () => {
+        await gitHub.addLabelToPullRequest({ number: 8, label: 'Some label' });
+
+        expect(octokit.rest.issues.addLabels).toHaveBeenCalledWith({
+            owner: 'octo',
+            repo: 'train',
+            issue_number: 8,
+            labels: ['Some label'],
+        });
+    });
+});
+
+describe('removeLabelFromPullRequest', () => {
+    it('removes the label from the PR', async () => {
+        await gitHub.removeLabelFromPullRequest({ number: 8, label: 'Some label' });
+
+        expect(octokit.rest.issues.removeLabel).toHaveBeenCalledWith({
+            owner: 'octo',
+            repo: 'train',
+            issue_number: 8,
+            name: 'Some label',
+        });
+    });
+
+    it('does nothing when the PR does not have the label', async () => {
+        octokit.rest.issues.removeLabel.mockRejectedValue(Object.assign(new Error('Not found'), { status: 404 }));
+
+        await expect(gitHub.removeLabelFromPullRequest({ number: 8, label: 'Some label' })).resolves.toBeUndefined();
+    });
+
+    it('rethrows any other error', async () => {
+        const error = Object.assign(new Error('Server error'), { status: 500 });
+        octokit.rest.issues.removeLabel.mockRejectedValue(error);
+
+        await expect(gitHub.removeLabelFromPullRequest({ number: 8, label: 'Some label' })).rejects.toBe(error);
     });
 });
 

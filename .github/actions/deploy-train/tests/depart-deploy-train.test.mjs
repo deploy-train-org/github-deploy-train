@@ -3,7 +3,7 @@ import { jest } from '@jest/globals';
 const { default: PullRequest } = await import('../src/pull-request.mjs');
 const { default: DepartDeployTrain } = await import('../src/depart-deploy-train.mjs');
 
-function pullRequest(number) {
+function pullRequest(number, overrides = {}) {
     return new PullRequest({
         nodeId: `node-${number}`,
         number,
@@ -13,14 +13,17 @@ function pullRequest(number) {
         branch: `branch-${number}`,
         mergeable: true,
         hasAutoMerge: false,
+        ...overrides,
     });
 }
 
 const github = {
     createMergedBranch: jest.fn(),
-    listEligiblePullRequests: jest.fn(),
+    searchPullRequests: jest.fn(),
     enableAutoMergePullRequest: jest.fn(),
     openPullRequest: jest.fn(),
+    addLabelToPullRequest: jest.fn(),
+    removeLabelFromPullRequest: jest.fn(),
 };
 
 const baseOptions = {
@@ -48,7 +51,7 @@ afterEach(() => {
 });
 
 it('returns early when no PR is eligible', async () => {
-    github.listEligiblePullRequests.mockResolvedValue([]);
+    github.searchPullRequests.mockResolvedValue([]);
 
     const departDeployTrain = new DepartDeployTrain({ ...baseOptions, log });
 
@@ -61,7 +64,7 @@ it('returns early when no PR is eligible', async () => {
 
 it('enables auto merge directly for a single PR', async () => {
     const pullRequests = [pullRequest(1)];
-    github.listEligiblePullRequests.mockResolvedValue(pullRequests);
+    github.searchPullRequests.mockResolvedValue(pullRequests);
 
     const departDeployTrain = new DepartDeployTrain({ ...baseOptions, log });
 
@@ -79,7 +82,7 @@ it('enables auto merge directly for a single PR', async () => {
 
 it('waits and polls again until the maximum is reached', async () => {
     jest.useFakeTimers();
-    github.listEligiblePullRequests
+    github.searchPullRequests
         .mockResolvedValueOnce([pullRequest(1), pullRequest(2)])
         .mockResolvedValueOnce([pullRequest(1), pullRequest(2), pullRequest(3)]);
     github.openPullRequest.mockResolvedValue({ getNodeId: () => 'train-node', getUrl: () => 'url' });
@@ -90,8 +93,43 @@ it('waits and polls again until the maximum is reached', async () => {
     await jest.advanceTimersByTimeAsync(30 * 1000);
     await promise;
 
-    expect(github.listEligiblePullRequests).toHaveBeenCalledTimes(2);
+    expect(github.searchPullRequests).toHaveBeenCalledTimes(2);
     expect(log).toHaveBeenCalledWith('Departing, max-pull-requests (3) reached');
+});
+
+it('searches with the criteria of an eligible PR', async () => {
+    github.searchPullRequests.mockResolvedValue([]);
+    const departDeployTrain = new DepartDeployTrain({ ...baseOptions, log });
+
+    await departDeployTrain.depart();
+
+    expect(github.searchPullRequests).toHaveBeenCalledWith({
+        baseBranch: 'main',
+        label: 'Ready',
+        excludedLabel: 'On Deploy Train',
+        reviewRequired: false,
+        changesRequested: false,
+        queued: false,
+    });
+});
+
+it('keeps only the PRs that can board, up to the maximum', async () => {
+    github.searchPullRequests.mockResolvedValue([
+        pullRequest(1),
+        pullRequest(2, { mergeable: false }),
+        pullRequest(3, { mergeable: null }),
+        pullRequest(4, { hasAutoMerge: true }),
+        pullRequest(5),
+        pullRequest(6),
+        pullRequest(7),
+        pullRequest(8),
+    ]);
+    github.openPullRequest.mockResolvedValue(pullRequest(99));
+    const departDeployTrain = new DepartDeployTrain({ ...baseOptions, log });
+
+    const result = await departDeployTrain.depart();
+
+    expect(result.pullRequests.map(item => item.getNumber())).toEqual([1, 5, 6]);
 });
 
 describe('validation', () => {

@@ -5,6 +5,13 @@ import DeployTrainBranch from './deploy-train-branch.mjs';
  */
 export default class BoardDeployTrain {
     /**
+     * Label of the PRs that are on a train, so that depart does not board them again.
+     *
+     * @type {string}
+     */
+    static boardedLabel = 'On Deploy Train';
+
+    /**
      * GitHub API client.
      *
      * @type {GitHub}
@@ -105,12 +112,44 @@ export default class BoardDeployTrain {
 
         await this.#github.enableAutoMergePullRequest(openedPullRequest.getNodeId());
 
+        await this.#labelBoardedPullRequests(mergedPullRequests);
+
         this.#log(`PR opened: ${openedPullRequest.getUrl()}`);
 
         return {
             branch,
             pullRequestUrl: openedPullRequest.getUrl(),
         };
+    }
+
+    /**
+     * Marks the PRs as not on a train, so that they can board again.
+     *
+     * @param {PullRequest[]} pullRequests PRs to unmark.
+     * @returns {Promise<void>}
+     */
+    async unboard(pullRequests) {
+        for (const pullRequest of pullRequests) {
+            await this.#github.removeLabelFromPullRequest({
+                number: pullRequest.getNumber(),
+                label: BoardDeployTrain.boardedLabel,
+            });
+        }
+    }
+
+    /**
+     * Marks the PRs on the train, so that depart does not board them again.
+     *
+     * @param {PullRequest[]} pullRequests PRs on the train.
+     * @returns {Promise<void>}
+     */
+    async #labelBoardedPullRequests(pullRequests) {
+        for (const pullRequest of pullRequests) {
+            await this.#github.addLabelToPullRequest({
+                number: pullRequest.getNumber(),
+                label: BoardDeployTrain.boardedLabel,
+            });
+        }
     }
 
     /**
