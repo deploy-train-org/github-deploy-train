@@ -39,7 +39,7 @@ export async function listEligiblePullRequests ({
     });
 
     return pullRequests
-        .filter(pullRequest => pullRequest.mergeable)
+        .filter(pullRequest => pullRequest.getMergeable())
         .slice(0, maxPullRequests);
 }
 
@@ -79,7 +79,7 @@ async function findPullRequestByNumber ({
 
 function createMergedBranchName(base, pullRequests) {
     const numbers = pullRequests
-        .map((pullRequest) => pullRequest.number)
+        .map((pullRequest) => pullRequest.getNumber())
         .sort((first, second) => first - second);
 
     return `deploy-train-to-${base}/prs-${numbers.join('-')}`;
@@ -114,8 +114,8 @@ export async function createMergedBranch({
                 owner,
                 repo,
                 base: name,
-                head: pullRequest.sha,
-                commit_message: `Merge #${pullRequest.number} ${pullRequest.title}`,
+                head: pullRequest.getSha(),
+                commit_message: `Merge #${pullRequest.getNumber()} ${pullRequest.getTitle()}`,
             });
         }
     } catch (error) {

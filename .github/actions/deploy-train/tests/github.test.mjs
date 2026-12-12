@@ -26,6 +26,7 @@ jest.unstable_mockModule('@actions/github', () => ({
 }));
 
 const github = await import('@actions/github');
+const { default: PullRequest } = await import('../src/pull-request.mjs');
 const {
     listEligiblePullRequests,
     createMergedBranch,
@@ -77,18 +78,16 @@ describe('listEligiblePullRequests', () => {
             q: 'repo:octo/train is:pr is:open base:main -review:required -review:changes_requested -is:queued label:"Ready"',
             per_page: 100,
         });
-        expect(result).toEqual([
-            {
-                nodeId: 'node-1',
-                number: 1,
-                title: 'Title 1',
-                url: 'https://example.com/1',
-                sha: 'sha-1',
-                branch: 'branch-1',
-                mergeable: true,
-                hasAutoMerge: false,
-            },
-        ]);
+        expect(result).toHaveLength(1);
+        expect(result[0]).toBeInstanceOf(PullRequest);
+        expect(result[0].getNodeId()).toBe('node-1');
+        expect(result[0].getNumber()).toBe(1);
+        expect(result[0].getTitle()).toBe('Title 1');
+        expect(result[0].getUrl()).toBe('https://example.com/1');
+        expect(result[0].getSha()).toBe('sha-1');
+        expect(result[0].getBranch()).toBe('branch-1');
+        expect(result[0].getMergeable()).toBe(true);
+        expect(result[0].getHasAutoMerge()).toBe(false);
     });
 
     it('marks pull requests that already have auto merge', async () => {
@@ -106,15 +105,21 @@ describe('listEligiblePullRequests', () => {
             maxPullRequests: 5,
         });
 
-        expect(pullRequest.hasAutoMerge).toBe(true);
+        expect(pullRequest.getHasAutoMerge()).toBe(true);
     });
 });
 
 describe('createMergedBranch', () => {
-    const pullRequests = [
-        { number: 7, title: 'Seven', sha: 'sha-7' },
-        { number: 3, title: 'Three', sha: 'sha-3' },
-    ];
+    const pullRequests = [7, 3].map(number => new PullRequest({
+        nodeId: `node-${number}`,
+        number,
+        title: number === 7 ? 'Seven' : 'Three',
+        url: `https://example.com/${number}`,
+        sha: `sha-${number}`,
+        branch: `branch-${number}`,
+        mergeable: true,
+        hasAutoMerge: false,
+    }));
 
     it('creates the branch from base and merges every PR', async () => {
         octokit.rest.git.getRef.mockResolvedValue({ data: { object: { sha: 'base-sha' } } });
@@ -181,7 +186,7 @@ describe('openPullRequest', () => {
             title: 'Train',
             body: 'Body',
         });
-        expect(result.nodeId).toBe('node-9');
+        expect(result.getNodeId()).toBe('node-9');
     });
 });
 

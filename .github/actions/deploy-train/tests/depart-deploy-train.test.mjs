@@ -10,16 +10,20 @@ jest.unstable_mockModule('../src/github.mjs', () => ({
 }));
 
 const github = await import('../src/github.mjs');
+const { default: PullRequest } = await import('../src/pull-request.mjs');
 const { default: departDeployTrain } = await import('../src/depart-deploy-train.mjs');
 
 function pullRequest(number) {
-    return {
+    return new PullRequest({
         nodeId: `node-${number}`,
         number,
         title: `Title ${number}`,
-        branch: `branch-${number}`,
         url: `https://example.com/${number}`,
-    };
+        sha: `sha-${number}`,
+        branch: `branch-${number}`,
+        mergeable: true,
+        hasAutoMerge: false,
+    });
 }
 
 const baseOptions = {
@@ -77,8 +81,9 @@ it('creates the train branch and PR for several PRs when the maximum is reached'
     github.listEligiblePullRequests.mockResolvedValue(pullRequests);
     github.createMergedBranch.mockResolvedValue('train-branch');
     github.openPullRequest.mockResolvedValue({
-        nodeId: 'train-node',
-        url: 'https://example.com/train',
+        ...pullRequest(99),
+        getNodeId: () => 'train-node',
+        getUrl: () => 'https://example.com/train',
     });
 
     const result = await departDeployTrain({ ...baseOptions, log });
@@ -115,7 +120,7 @@ it('waits and polls again until the maximum is reached', async () => {
         .mockResolvedValueOnce([pullRequest(1), pullRequest(2)])
         .mockResolvedValueOnce([pullRequest(1), pullRequest(2), pullRequest(3)]);
     github.createMergedBranch.mockResolvedValue('train-branch');
-    github.openPullRequest.mockResolvedValue({ nodeId: 'train-node', url: 'url' });
+    github.openPullRequest.mockResolvedValue({ getNodeId: () => 'train-node', getUrl: () => 'url' });
 
     const promise = departDeployTrain({ ...baseOptions, maxWaitMinutes: 5, log });
     await jest.advanceTimersByTimeAsync(30 * 1000);

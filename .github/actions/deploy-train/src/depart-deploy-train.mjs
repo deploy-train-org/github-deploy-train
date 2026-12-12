@@ -27,13 +27,8 @@ export default async function departDeployTrain({
         log,
     });
 
-    for (const {
-        number,
-        title,
-        branch,
-        url,
-    } of pullRequests) {
-        log(`#${number} ${title} (${branch}) ${url}`);
+    for (const pullRequest of pullRequests) {
+        log(`#${pullRequest.getNumber()} ${pullRequest.getTitle()} (${pullRequest.getBranch()}) ${pullRequest.getUrl()}`);
     }
 
     if (pullRequests.length === 0) {
@@ -132,13 +127,13 @@ async function boardPullRequests({
 
         await enableAutoMergePullRequest({
             token,
-            pullRequestNodeId: pullRequest.nodeId,
+            pullRequestNodeId: pullRequest.getNodeId(),
         });
 
-        log(`No train needed for #${pullRequest.number}`);
+        log(`No train needed for #${pullRequest.getNumber()}`);
 
         return {
-            pullRequestUrl: pullRequest.url,
+            pullRequestUrl: pullRequest.getUrl(),
         };
     }
 
@@ -151,7 +146,7 @@ async function boardPullRequests({
     log(`Branch ${branch} created with ${pullRequests.length} PRs`);
 
     const pullRequestBody = pullRequests
-        .map(pullRequest => `- #${pullRequest.number} ${pullRequest.title}`)
+        .map(pullRequest => `- #${pullRequest.getNumber()} ${pullRequest.getTitle()}`)
         .join('\n');
 
     const openedPullRequest = await openPullRequest({
@@ -164,13 +159,13 @@ async function boardPullRequests({
 
     await enableAutoMergePullRequest({
         token,
-        pullRequestNodeId: openedPullRequest.nodeId,
+        pullRequestNodeId: openedPullRequest.getNodeId(),
     });
 
-    log(`PR opened: ${openedPullRequest.url}`);
+    log(`PR opened: ${openedPullRequest.getUrl()}`);
 
     return {
         branch,
-        pullRequestUrl: openedPullRequest.url,
+        pullRequestUrl: openedPullRequest.getUrl(),
     };
 }

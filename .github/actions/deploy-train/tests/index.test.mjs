@@ -1,5 +1,7 @@
 import { jest } from '@jest/globals';
 
+import PullRequest from '../src/pull-request.mjs';
+
 const core = {
     getInput: jest.fn(),
     setOutput: jest.fn(),
@@ -39,7 +41,17 @@ beforeEach(() => {
 });
 
 it('departs and sets every output', async () => {
-    const pullRequests = [{ number: 1 }];
+    const fields = {
+        nodeId: 'node-1',
+        number: 1,
+        title: 'Title',
+        url: 'https://example.com/1',
+        sha: 'sha-1',
+        branch: 'branch-1',
+        mergeable: true,
+        hasAutoMerge: false,
+    };
+    const pullRequests = [new PullRequest(fields)];
     departDeployTrain.mockResolvedValue({
         pullRequests,
         branch: 'train-branch',
@@ -58,7 +70,7 @@ it('departs and sets every output', async () => {
         log: core.info,
     });
     expect(core.getInput).toHaveBeenCalledWith('token', { required: true });
-    expect(core.setOutput).toHaveBeenCalledWith('pull-requests', JSON.stringify(pullRequests));
+    expect(core.setOutput).toHaveBeenCalledWith('pull-requests', JSON.stringify([fields]));
     expect(core.setOutput).toHaveBeenCalledWith('branch', 'train-branch');
     expect(core.setOutput).toHaveBeenCalledWith('pull-request-url', 'https://example.com/train');
 });

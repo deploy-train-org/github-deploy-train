@@ -29,7 +29,16 @@ async function depart() {
 
     core.setOutput(
         'pull-requests',
-        JSON.stringify(pullRequests),
+        JSON.stringify(pullRequests.map(pullRequest => ({
+            nodeId: pullRequest.getNodeId(),
+            number: pullRequest.getNumber(),
+            title: pullRequest.getTitle(),
+            url: pullRequest.getUrl(),
+            sha: pullRequest.getSha(),
+            branch: pullRequest.getBranch(),
+            mergeable: pullRequest.getMergeable(),
+            hasAutoMerge: pullRequest.getHasAutoMerge(),
+        }))),
     );
 
     if (branch) {
