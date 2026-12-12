@@ -102,7 +102,7 @@ it('never makes more groups than PRs', async () => {
 
     await decoupleDeployTrain.decouple();
 
-    expect(github.createMergedBranch).not.toHaveBeenCalled();
+    expect(github.deleteBranch).toHaveBeenCalledTimes(3);
     expect(github.enableAutoMergePullRequest).toHaveBeenCalledTimes(2);
     expect(log).toHaveBeenCalledWith('Decoupling deploy-train-to-main/prs-1-2-3-4-5');
 });

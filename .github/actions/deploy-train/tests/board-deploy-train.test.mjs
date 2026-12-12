@@ -63,7 +63,7 @@ it('enables auto merge directly for a single PR', async () => {
 
     expect(result).toEqual({ pullRequestUrl: 'https://example.com/1' });
     expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith('node-1');
-    expect(github.createMergedBranch).not.toHaveBeenCalled();
+    expect(github.deleteBranch).toHaveBeenCalledWith(trainBranch);
     expect(log).toHaveBeenCalledWith('No train needed for #1');
 });
 
@@ -203,7 +203,7 @@ describe('merge conflicts', () => {
 
         expect(result).toEqual({});
         expect(log).toHaveBeenCalledWith('No PR left to board');
-        expect(github.createMergedBranch).not.toHaveBeenCalled();
+        expect(github.deleteBranch).toHaveBeenCalledWith(trainBranch);
     });
 
     it('rethrows an error of the merge', async () => {
