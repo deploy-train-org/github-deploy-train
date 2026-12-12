@@ -256,7 +256,7 @@ export default class GitHub {
     async findPullRequestByNumber(pullRequestNumber) {
         const pullRequest = await this.#fetchPullRequestWithComputedMergeability({
             number: pullRequestNumber,
-            attemptsLeft: this.#mergeabilityMaxAttempts,
+            fetchNumber: 1,
         });
 
         return new PullRequest({
@@ -409,26 +409,24 @@ export default class GitHub {
      *
      * @param {object} options
      * @param {number} options.number Pull request number.
-     * @param {number} options.attemptsLeft Attempts left.
+     * @param {number} options.fetchNumber Ordinal of the fetch being made, starting at one.
      * @returns {Promise<object>} Raw pull request.
      */
     async #fetchPullRequestWithComputedMergeability({
         number,
-        attemptsLeft,
+        fetchNumber,
     }) {
         const pullRequest = await this.#fetchPullRequest(number);
 
-        if (pullRequest.state !== 'open' || pullRequest.mergeable !== null || attemptsLeft <= 1) {
+        if (pullRequest.state !== 'open' || pullRequest.mergeable !== null || fetchNumber >= this.#mergeabilityMaxAttempts) {
             return pullRequest;
         }
 
-        const fetchesDone = this.#mergeabilityMaxAttempts - attemptsLeft + 1;
-
-        await this.#waitBeforeFetchingAgain(fetchesDone);
+        await this.#waitBeforeFetchingAgain(fetchNumber);
 
         return this.#fetchPullRequestWithComputedMergeability({
             number,
-            attemptsLeft: attemptsLeft - 1,
+            fetchNumber: fetchNumber + 1,
         });
     }
 
@@ -697,12 +695,12 @@ export default class GitHub {
      * Waits before fetching again a PR whose mergeability is not computed yet.
      * The wait starts at the initial delay, doubles after each fetch and never exceeds the maximum delay.
      *
-     * @param {number} fetchesDone Number of fetches done so far, at least one.
+     * @param {number} fetchNumber Ordinal of the fetch just made, starting at one.
      * @returns {Promise<void>}
      */
-    async #waitBeforeFetchingAgain(fetchesDone) {
+    async #waitBeforeFetchingAgain(fetchNumber) {
         await sleep(Math.min(
-            this.#mergeabilityInitialDelayMilliseconds * 2 ** (fetchesDone - 1),
+            this.#mergeabilityInitialDelayMilliseconds * 2 ** (fetchNumber - 1),
             this.#mergeabilityMaxDelayMilliseconds,
         ));
     }
