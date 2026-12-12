@@ -1,8 +1,15 @@
 import * as core from '@actions/core';
 
-import decoupleDeployTrain from './decouple-deploy-train.mjs';
-import departDeployTrain from './depart-deploy-train.mjs';
+import GitHub from './github.mjs';
+import DecoupleDeployTrain from './decouple-deploy-train.mjs';
+import DepartDeployTrain from './depart-deploy-train.mjs';
 
+/**
+ * Reads a required action input.
+ *
+ * @param {string} name Input name.
+ * @returns {string}
+ */
 function getRequiredInput(name) {
     return core.getInput(
         name,
@@ -12,13 +19,14 @@ function getRequiredInput(name) {
     );
 }
 
+/**
+ * Runs depart mode and sets the outputs.
+ *
+ * @returns {Promise<void>}
+ */
 async function depart() {
-    const {
-        pullRequests,
-        branch,
-        pullRequestUrl,
-    } = await departDeployTrain({
-        token: getRequiredInput('token'),
+    const departDeployTrain = new DepartDeployTrain({
+        github: new GitHub({ token: getRequiredInput('token') }),
         label: getRequiredInput('label'),
         pullRequestTitle: getRequiredInput('pull-request-title'),
         targetBranch: getRequiredInput('target-branch'),
@@ -27,9 +35,24 @@ async function depart() {
         log: core.info,
     });
 
+    const {
+        pullRequests,
+        branch,
+        pullRequestUrl,
+    } = await departDeployTrain.depart();
+
     core.setOutput(
         'pull-requests',
-        JSON.stringify(pullRequests),
+        JSON.stringify(pullRequests.map(pullRequest => ({
+            nodeId: pullRequest.getNodeId(),
+            number: pullRequest.getNumber(),
+            title: pullRequest.getTitle(),
+            url: pullRequest.getUrl(),
+            sha: pullRequest.getSha(),
+            branch: pullRequest.getBranch(),
+            mergeable: pullRequest.getMergeable(),
+            hasAutoMerge: pullRequest.getHasAutoMerge(),
+        }))),
     );
 
     if (branch) {
@@ -47,15 +70,28 @@ async function depart() {
     }
 }
 
+/**
+ * Runs decouple mode.
+ *
+ * @returns {Promise<void>}
+ */
 async function decouple() {
-    await decoupleDeployTrain({
-        token: getRequiredInput('token'),
+    const decoupleDeployTrain = new DecoupleDeployTrain({
+        github: new GitHub({ token: getRequiredInput('token') }),
         targetBranch: getRequiredInput('target-branch'),
         failedTrainBranch: getRequiredInput('failed-train-branch'),
         log: core.info,
     });
+
+    await decoupleDeployTrain.decouple();
 }
 
+/**
+ * Runs the mode given by the input.
+ *
+ * @returns {Promise<void>}
+ * @throws {Error} When the mode is unknown.
+ */
 async function run() {
     const mode = getRequiredInput('mode');
 

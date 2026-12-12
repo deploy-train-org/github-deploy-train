@@ -1,258 +1,422 @@
 import * as github from '@actions/github';
-import { enableAutoMergeMutation } from './graphql.mjs';
+import DeployTrainBranch from './deploy-train-branch.mjs';
 import PullRequest from './pull-request.mjs';
 
-function getRepository() {
-    return github.context.repo;
-}
+/**
+ * GitHub API client bound to the current repository.
+ */
+export default class GitHub {
+    /**
+     * Authenticated Octokit client.
+     * @type {ReturnType<typeof github.getOctokit>}
+     */
+    #octokit;
+    /**
+     * Repository owner.
+     * @type {string}
+     */
+    #owner;
+    /**
+     * Repository name.
+     * @type {string}
+     */
+    #repo;
 
-export async function listEligiblePullRequests ({
-    token,
-    label,
-    targetBranch,
-    maxPullRequests,
-}) {
-    const octokit = github.getOctokit(token);
-    const { owner, repo } = getRepository();
+    /**
+     * Creates the client and reads the current repository.
+     *
+     * @param {object} options
+     * @param {string} options.token Token with access to the repository.
+     */
+    constructor({ token }) {
+        const { owner, repo } = github.context.repo;
 
-    const search = [
-        `repo:${owner}/${repo}`,
-        'is:pr',
-        'is:open',
-        `base:${targetBranch}`,
-        '-review:required',
-        '-review:changes_requested',
-        '-is:queued',
-        `label:"${label}"`,
-    ].join(' ');
-
-    const { data } = await octokit.rest.search.issuesAndPullRequests({
-        q: search,
-        per_page: 100,
-    });
-
-    const pullRequestNumbers = data.items.map(item => item.number);
-
-    const pullRequests = await findPullRequestByNumbers({
-        token,
-        pullRequestNumbers,
-    });
-
-    return pullRequests
-        .filter(pullRequest => pullRequest.mergeable)
-        .slice(0, maxPullRequests);
-}
-
-async function findPullRequestByNumbers ({
-    token,
-    pullRequestNumbers,
-}) {
-    const pullRequests = [];
-
-    for (const pullRequestNumber of pullRequestNumbers) {
-        const pullRequest = await findPullRequestByNumber({
-            token,
-            pullRequestNumber,
-        });
-
-        pullRequests.push(pullRequest);
+        this.#octokit = github.getOctokit(token);
+        this.#owner = owner;
+        this.#repo = repo;
     }
 
-    return pullRequests;
-}
+    /**
+     * Lists mergeable PRs with the label, up to the maximum.
+     *
+     * @param {object} options
+     * @param {string} options.label Label that marks a PR as ready.
+     * @param {string} options.targetBranch Target branch of the PRs.
+     * @param {number} options.maxPullRequests Maximum number of PRs returned.
+     * @returns {Promise<PullRequest[]>}
+     */
+    async listEligiblePullRequests({
+        label,
+        targetBranch,
+        maxPullRequests,
+    }) {
+        const search = [
+            `repo:${this.#owner}/${this.#repo}`,
+            'is:pr',
+            'is:open',
+            `base:${targetBranch}`,
+            '-review:required',
+            '-review:changes_requested',
+            '-is:queued',
+            `label:"${label}"`,
+        ].join(' ');
 
-async function findPullRequestByNumber ({
-    token,
-    pullRequestNumber,
-}) {
-    const octokit = github.getOctokit(token);
-    const { owner, repo } = getRepository();
+        const items = await this.#searchPullRequests({ search });
 
-    const { data: pullRequest } = await octokit.rest.pulls.get({
-        owner,
-        repo,
-        pull_number: pullRequestNumber,
-    });
+        const pullRequests = [];
 
-    return fromPullRequest(pullRequest);
-}
-
-function createMergedBranchName(base, pullRequests) {
-    const numbers = pullRequests
-        .map((pullRequest) => pullRequest.number)
-        .sort((first, second) => first - second);
-
-    return `deploy-train-to-${base}/prs-${numbers.join('-')}`;
-}
-
-export async function createMergedBranch({
-    token,
-    base,
-    pullRequests,
-}) {
-    const octokit = github.getOctokit(token);
-    const { owner, repo } = getRepository();
-
-    const { data: baseRef } = await octokit.rest.git.getRef({
-        owner,
-        repo,
-        ref: `heads/${base}`,
-    });
-
-    const name = createMergedBranchName(base, pullRequests);
-
-    await octokit.rest.git.createRef({
-        owner,
-        repo,
-        ref: `refs/heads/${name}`,
-        sha: baseRef.object.sha,
-    });
-
-    try {
-        for (const pullRequest of pullRequests) {
-            await octokit.rest.repos.merge({
-                owner,
-                repo,
-                base: name,
-                head: pullRequest.sha,
-                commit_message: `Merge #${pullRequest.number} ${pullRequest.title}`,
-            });
+        for (const item of items) {
+            pullRequests.push(await this.#findPullRequestByNumber(item.number));
         }
-    } catch (error) {
-        await octokit.rest.git.deleteRef({
-            owner,
-            repo,
-            ref: `heads/${name}`,
-        });
 
-        throw error;
+        return pullRequests
+            .filter(pullRequest => pullRequest.getMergeable())
+            .slice(0, maxPullRequests);
     }
 
-    return name;
-}
+    /**
+     * Searches PRs with a GitHub search query.
+     *
+     * @param {object} options
+     * @param {string} options.search Search query.
+     * @returns {Promise<object[]>} Raw search results.
+     */
+    async #searchPullRequests({ search }) {
+        const { data } = await this.#octokit.rest.search.issuesAndPullRequests({
+            q: search,
+            per_page: 100,
+        });
 
-export async function openPullRequest({
-    token,
-    head,
-    base,
-    pullRequestTitle,
-    pullRequestBody,
-}) {
-    const octokit = github.getOctokit(token);
-    const { owner, repo } = getRepository();
+        return data.items;
+    }
 
-    const { data: pullRequest } = await octokit.rest.pulls.create({
-        owner,
-        repo,
-        head,
-        base,
-        title: pullRequestTitle,
-        body: pullRequestBody,
-    });
+    /**
+     * Fetches a PR as a PullRequest.
+     *
+     * @param {number} pullRequestNumber Pull request number.
+     * @returns {Promise<PullRequest>}
+     */
+    async #findPullRequestByNumber(pullRequestNumber) {
+        const pullRequest = await this.#fetchPullRequest({ number: pullRequestNumber });
 
-    return fromPullRequest(pullRequest);
-}
+        return new PullRequest({
+            nodeId: pullRequest.node_id,
+            number: pullRequest.number,
+            title: pullRequest.title,
+            url: pullRequest.html_url,
+            sha: pullRequest.head.sha,
+            branch: pullRequest.head.ref,
+            mergeable: pullRequest.mergeable,
+            hasAutoMerge: pullRequest.auto_merge !== null,
+        });
+    }
 
-export async function getPullRequests({
-    token,
-    numbers,
-}) {
-    const octokit = github.getOctokit(token);
-    const { owner, repo } = getRepository();
-    const pullRequests = [];
+    /**
+     * Creates the train branch and merges every PR into it.
+     * Deletes the branch when a merge fails.
+     *
+     * @param {object} options
+     * @param {string} options.targetBranch Target branch of the PRs.
+     * @param {PullRequest[]} options.pullRequests PRs to merge.
+     * @returns {Promise<string>} Name of the created branch.
+     * @throws {Error} The merge error, after the branch is deleted.
+     */
+    async createMergedBranch({
+        targetBranch,
+        pullRequests,
+    }) {
+        const { data: baseRef } = await this.#octokit.rest.git.getRef({
+            owner: this.#owner,
+            repo: this.#repo,
+            ref: `heads/${targetBranch}`,
+        });
 
-    for (const number of numbers) {
-        const { data } = await octokit.rest.pulls.get({
-            owner,
-            repo,
+        const pullRequestNumbers = pullRequests.map(pullRequest => pullRequest.getNumber());
+
+        const deployTrainBranch = new DeployTrainBranch({
+            targetBranch,
+            pullRequestNumbers,
+        });
+
+        const name = deployTrainBranch.getName();
+
+        await this.#createBranch({
+            branch: name,
+            sha: baseRef.object.sha,
+        });
+
+        try {
+            await this.#mergePullRequests({
+                branch: name,
+                pullRequests,
+            });
+        } catch (error) {
+            await this.#deleteBranch({ branch: name });
+
+            throw error;
+        }
+
+        return name;
+    }
+
+    /**
+     * Fetches the raw PR data.
+     *
+     * @param {object} options
+     * @param {number} options.number Pull request number.
+     * @returns {Promise<object>}
+     */
+    async #fetchPullRequest({ number }) {
+        const { data } = await this.#octokit.rest.pulls.get({
+            owner: this.#owner,
+            repo: this.#repo,
             pull_number: number,
         });
 
-        pullRequests.push({
-            id: data.node_id,
-            number: data.number,
-            title: data.title,
-            url: data.html_url,
-            branch: data.head.ref,
-            sha: data.head.sha,
-            hasAutoMerge: data.auto_merge !== null,
-            isOpen: data.state === 'open',
-        });
+        return data;
     }
 
-    return pullRequests.filter((pullRequest) => pullRequest.isOpen);
-}
-
-export async function closeTrain({
-    token,
-    branch,
-    comment,
-}) {
-    const octokit = github.getOctokit(token);
-    const { owner, repo } = getRepository();
-
-    const { data: openPullRequests } = await octokit.rest.pulls.list({
-        owner,
-        repo,
-        state: 'open',
-        head: `${owner}:${branch}`,
-    });
-
-    if (openPullRequests.length === 0) {
-        return null;
-    }
-
-    for (const pullRequest of openPullRequests) {
-        await octokit.rest.issues.createComment({
-            owner,
-            repo,
-            issue_number: pullRequest.number,
+    /**
+     * Comments on a PR.
+     *
+     * @param {object} options
+     * @param {number} options.number Pull request number.
+     * @param {string} options.comment Comment body.
+     * @returns {Promise<void>}
+     */
+    async #commentOnPullRequest({
+        number,
+        comment,
+    }) {
+        await this.#octokit.rest.issues.createComment({
+            owner: this.#owner,
+            repo: this.#repo,
+            issue_number: number,
             body: comment,
         });
+    }
 
-        await octokit.rest.pulls.update({
-            owner,
-            repo,
-            pull_number: pullRequest.number,
+    /**
+     * Closes a PR.
+     *
+     * @param {object} options
+     * @param {number} options.number Pull request number.
+     * @returns {Promise<void>}
+     */
+    async #closePullRequest({ number }) {
+        await this.#octokit.rest.pulls.update({
+            owner: this.#owner,
+            repo: this.#repo,
+            pull_number: number,
             state: 'closed',
         });
     }
 
-    await octokit.rest.git.deleteRef({
-        owner,
-        repo,
-        ref: `heads/${branch}`,
-    });
+    /**
+     * Creates a branch at a commit.
+     *
+     * @param {object} options
+     * @param {string} options.branch Branch name.
+     * @param {string} options.sha Commit SHA.
+     * @returns {Promise<void>}
+     */
+    async #createBranch({
+        branch,
+        sha,
+    }) {
+        await this.#octokit.rest.git.createRef({
+            owner: this.#owner,
+            repo: this.#repo,
+            ref: `refs/heads/${branch}`,
+            sha,
+        });
+    }
 
-    return openPullRequests[0].title;
-}
+    /**
+     * Deletes a branch.
+     *
+     * @param {object} options
+     * @param {string} options.branch Branch name.
+     * @returns {Promise<void>}
+     */
+    async #deleteBranch({ branch }) {
+        await this.#octokit.rest.git.deleteRef({
+            owner: this.#owner,
+            repo: this.#repo,
+            ref: `heads/${branch}`,
+        });
+    }
 
-export async function enableAutoMergePullRequest({
-    token,
-    pullRequestNodeId,
-}) {
-    const octokit = github.getOctokit(token);
-    const { owner, repo } = getRepository();
+    /**
+     * Merges each PR into a branch.
+     *
+     * @param {object} options
+     * @param {string} options.branch Branch receiving the merges.
+     * @param {PullRequest[]} options.pullRequests PRs to merge.
+     * @returns {Promise<void>}
+     */
+    async #mergePullRequests({
+        branch,
+        pullRequests,
+    }) {
+        for (const pullRequest of pullRequests) {
+            await this.#mergePullRequest({
+                branch,
+                pullRequest,
+            });
+        }
+    }
 
-    await octokit.graphql(
-        enableAutoMergeMutation,
-        {
-            owner,
-            repo,
+    /**
+     * Merges one PR into a branch.
+     *
+     * @param {object} options
+     * @param {string} options.branch Branch receiving the merge.
+     * @param {PullRequest} options.pullRequest PR to merge.
+     * @returns {Promise<void>}
+     */
+    async #mergePullRequest({
+        branch,
+        pullRequest,
+    }) {
+        await this.#octokit.rest.repos.merge({
+            owner: this.#owner,
+            repo: this.#repo,
+            base: branch,
+            head: pullRequest.getSha(),
+            commit_message: `Merge #${pullRequest.getNumber()} ${pullRequest.getTitle()}`,
+        });
+    }
+
+    /**
+     * Opens a PR and returns it.
+     *
+     * @param {object} options
+     * @param {string} options.head Head branch.
+     * @param {string} options.targetBranch Target branch of the PR.
+     * @param {string} options.pullRequestTitle PR title.
+     * @param {string} options.pullRequestBody PR body.
+     * @returns {Promise<PullRequest>}
+     */
+    async openPullRequest({
+        head,
+        targetBranch,
+        pullRequestTitle,
+        pullRequestBody,
+    }) {
+        const { data: pullRequest } = await this.#octokit.rest.pulls.create({
+            owner: this.#owner,
+            repo: this.#repo,
+            head,
+            base: targetBranch,
+            title: pullRequestTitle,
+            body: pullRequestBody,
+        });
+
+        return new PullRequest({
+            nodeId: pullRequest.node_id,
+            number: pullRequest.number,
+            title: pullRequest.title,
+            url: pullRequest.html_url,
+            sha: pullRequest.head.sha,
+            branch: pullRequest.head.ref,
+            mergeable: pullRequest.mergeable,
+            hasAutoMerge: pullRequest.auto_merge !== null,
+        });
+    }
+
+    /**
+     * Fetches the open PRs with the given numbers.
+     *
+     * @param {object} options
+     * @param {number[]} options.numbers Pull request numbers.
+     * @returns {Promise<object[]>}
+     */
+    async getPullRequests({ numbers }) {
+        const pullRequests = [];
+
+        for (const number of numbers) {
+            const data = await this.#fetchPullRequest({ number });
+
+            pullRequests.push({
+                id: data.node_id,
+                number: data.number,
+                title: data.title,
+                url: data.html_url,
+                branch: data.head.ref,
+                sha: data.head.sha,
+                hasAutoMerge: data.auto_merge !== null,
+                isOpen: data.state === 'open',
+            });
+        }
+
+        return pullRequests.filter((pullRequest) => pullRequest.isOpen);
+    }
+
+    /**
+     * Comments on and closes the open PRs of a branch, then deletes it.
+     *
+     * @param {object} options
+     * @param {string} options.branch Train branch name.
+     * @param {string} options.comment Comment left on each PR.
+     * @returns {Promise<string | null>} Title of the first closed PR, or null when none is open.
+     */
+    async closeTrain({
+        branch,
+        comment,
+    }) {
+        const { data: openPullRequests } = await this.#octokit.rest.pulls.list({
+            owner: this.#owner,
+            repo: this.#repo,
+            state: 'open',
+            head: `${this.#owner}:${branch}`,
+        });
+
+        if (openPullRequests.length === 0) {
+            return null;
+        }
+
+        for (const pullRequest of openPullRequests) {
+            await this.#commentOnPullRequest({
+                number: pullRequest.number,
+                comment,
+            });
+
+            await this.#closePullRequest({ number: pullRequest.number });
+        }
+
+        await this.#deleteBranch({ branch });
+
+        return openPullRequests[0].title;
+    }
+
+    /**
+     * Enables auto merge on a PR.
+     *
+     * @param {object} options
+     * @param {string} options.pullRequestNodeId GraphQL node ID of the PR.
+     * @returns {Promise<void>}
+     */
+    async enableAutoMergePullRequest({ pullRequestNodeId }) {
+        const graphqlQuery = `
+            mutation(
+                $pullRequestNodeId: ID!
+            ) {
+                enablePullRequestAutoMerge(
+                    input: {
+                        pullRequestId: $pullRequestNodeId
+                        mergeMethod: MERGE
+                    }
+                ) {
+                    clientMutationId
+                }
+            }
+        `;
+        
+        await this.#octokit.graphql(graphqlQuery, {
+            owner: this.#owner,
+            repo: this.#repo,
             pullRequestNodeId,
-        },
-    );
-}
-
-function fromPullRequest(pullRequest) {
-    return new PullRequest({
-        nodeId: pullRequest.node_id,
-        number: pullRequest.number,
-        title: pullRequest.title,
-        url: pullRequest.html_url,
-        sha: pullRequest.head.sha,
-        branch: pullRequest.head.ref,
-        mergeable: pullRequest.mergeable,
-        hasAutoMerge: pullRequest.auto_merge !== null,
-    });
+        });
+    }
 }

@@ -26,14 +26,8 @@ jest.unstable_mockModule('@actions/github', () => ({
 }));
 
 const github = await import('@actions/github');
-const {
-    listEligiblePullRequests,
-    createMergedBranch,
-    openPullRequest,
-    getPullRequests,
-    closeTrain,
-    enableAutoMergePullRequest,
-} = await import('../src/github.mjs');
+const { default: PullRequest } = await import('../src/pull-request.mjs');
+const { default: GitHub } = await import('../src/github.mjs');
 
 function rawPullRequest(number, overrides = {}) {
     return {
@@ -49,8 +43,11 @@ function rawPullRequest(number, overrides = {}) {
     };
 }
 
+let gitHub;
+
 beforeEach(() => {
     jest.clearAllMocks();
+    gitHub = new GitHub({ token: 'token' });
 });
 
 describe('listEligiblePullRequests', () => {
@@ -65,8 +62,7 @@ describe('listEligiblePullRequests', () => {
             }),
         }));
 
-        const result = await listEligiblePullRequests({
-            token: 'token',
+        const result = await gitHub.listEligiblePullRequests({
             label: 'Ready',
             targetBranch: 'main',
             maxPullRequests: 1,
@@ -77,18 +73,16 @@ describe('listEligiblePullRequests', () => {
             q: 'repo:octo/train is:pr is:open base:main -review:required -review:changes_requested -is:queued label:"Ready"',
             per_page: 100,
         });
-        expect(result).toEqual([
-            {
-                nodeId: 'node-1',
-                number: 1,
-                title: 'Title 1',
-                url: 'https://example.com/1',
-                sha: 'sha-1',
-                branch: 'branch-1',
-                mergeable: true,
-                hasAutoMerge: false,
-            },
-        ]);
+        expect(result).toHaveLength(1);
+        expect(result[0]).toBeInstanceOf(PullRequest);
+        expect(result[0].getNodeId()).toBe('node-1');
+        expect(result[0].getNumber()).toBe(1);
+        expect(result[0].getTitle()).toBe('Title 1');
+        expect(result[0].getUrl()).toBe('https://example.com/1');
+        expect(result[0].getSha()).toBe('sha-1');
+        expect(result[0].getBranch()).toBe('branch-1');
+        expect(result[0].getMergeable()).toBe(true);
+        expect(result[0].getHasAutoMerge()).toBe(false);
     });
 
     it('marks pull requests that already have auto merge', async () => {
@@ -99,27 +93,32 @@ describe('listEligiblePullRequests', () => {
             data: rawPullRequest(3, { auto_merge: { enabled_by: {} } }),
         });
 
-        const [pullRequest] = await listEligiblePullRequests({
-            token: 'token',
+        const [pullRequest] = await gitHub.listEligiblePullRequests({
             label: 'Ready',
             targetBranch: 'main',
             maxPullRequests: 5,
         });
 
-        expect(pullRequest.hasAutoMerge).toBe(true);
+        expect(pullRequest.getHasAutoMerge()).toBe(true);
     });
 });
 
 describe('createMergedBranch', () => {
-    const pullRequests = [
-        { number: 7, title: 'Seven', sha: 'sha-7' },
-        { number: 3, title: 'Three', sha: 'sha-3' },
-    ];
+    const pullRequests = [7, 3].map(number => new PullRequest({
+        nodeId: `node-${number}`,
+        number,
+        title: number === 7 ? 'Seven' : 'Three',
+        url: `https://example.com/${number}`,
+        sha: `sha-${number}`,
+        branch: `branch-${number}`,
+        mergeable: true,
+        hasAutoMerge: false,
+    }));
 
-    it('creates the branch from base and merges every PR', async () => {
+    it('creates the branch from the target branch and merges every PR', async () => {
         octokit.rest.git.getRef.mockResolvedValue({ data: { object: { sha: 'base-sha' } } });
 
-        const name = await createMergedBranch({ token: 'token', base: 'main', pullRequests });
+        const name = await gitHub.createMergedBranch({ targetBranch: 'main', pullRequests });
 
         expect(name).toBe('deploy-train-to-main/prs-3-7');
         expect(octokit.rest.git.getRef).toHaveBeenCalledWith({
@@ -150,7 +149,7 @@ describe('createMergedBranch', () => {
         octokit.rest.repos.merge.mockRejectedValue(error);
 
         await expect(
-            createMergedBranch({ token: 'token', base: 'main', pullRequests }),
+            gitHub.createMergedBranch({ targetBranch: 'main', pullRequests }),
         ).rejects.toBe(error);
 
         expect(octokit.rest.git.deleteRef).toHaveBeenCalledWith({
@@ -165,10 +164,9 @@ describe('openPullRequest', () => {
     it('creates the PR and returns it normalized', async () => {
         octokit.rest.pulls.create.mockResolvedValue({ data: rawPullRequest(9) });
 
-        const result = await openPullRequest({
-            token: 'token',
+        const result = await gitHub.openPullRequest({
             head: 'train',
-            base: 'main',
+            targetBranch: 'main',
             pullRequestTitle: 'Train',
             pullRequestBody: 'Body',
         });
@@ -181,7 +179,7 @@ describe('openPullRequest', () => {
             title: 'Train',
             body: 'Body',
         });
-        expect(result.nodeId).toBe('node-9');
+        expect(result.getNodeId()).toBe('node-9');
     });
 });
 
@@ -194,7 +192,7 @@ describe('getPullRequests', () => {
             }),
         }));
 
-        const result = await getPullRequests({ token: 'token', numbers: [1, 2, 3] });
+        const result = await gitHub.getPullRequests({ numbers: [1, 2, 3] });
 
         expect(result).toEqual([
             {
@@ -225,7 +223,7 @@ describe('closeTrain', () => {
     it('returns null when no PR is open for the branch', async () => {
         octokit.rest.pulls.list.mockResolvedValue({ data: [] });
 
-        const result = await closeTrain({ token: 'token', branch: 'train', comment: 'Failed' });
+        const result = await gitHub.closeTrain({ branch: 'train', comment: 'Failed' });
 
         expect(result).toBeNull();
         expect(octokit.rest.pulls.list).toHaveBeenCalledWith({
@@ -242,7 +240,7 @@ describe('closeTrain', () => {
             data: [rawPullRequest(4), rawPullRequest(5)],
         });
 
-        const result = await closeTrain({ token: 'token', branch: 'train', comment: 'Failed' });
+        const result = await gitHub.closeTrain({ branch: 'train', comment: 'Failed' });
 
         expect(result).toBe('Title 4');
         expect(octokit.rest.issues.createComment).toHaveBeenCalledWith({
@@ -267,7 +265,7 @@ describe('closeTrain', () => {
 
 describe('enableAutoMergePullRequest', () => {
     it('runs the graphql mutation', async () => {
-        await enableAutoMergePullRequest({ token: 'token', pullRequestNodeId: 'node-1' });
+        await gitHub.enableAutoMergePullRequest({ pullRequestNodeId: 'node-1' });
 
         expect(octokit.graphql).toHaveBeenCalledWith(
             expect.stringContaining('enablePullRequestAutoMerge'),
