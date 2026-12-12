@@ -254,10 +254,7 @@ export default class GitHub {
      * @returns {Promise<PullRequest>}
      */
     async findPullRequestByNumber(pullRequestNumber) {
-        const pullRequest = await this.#fetchPullRequest({
-            number: pullRequestNumber,
-            fetchNumber: 1,
-        });
+        const pullRequest = await this.#fetchPullRequest(pullRequestNumber);
 
         return new PullRequest({
             nodeId: pullRequest.node_id,
@@ -389,14 +386,27 @@ export default class GitHub {
     }
 
     /**
-     * Fetches a PR again while it is open and GitHub has not computed whether it can be merged.
+     * Fetches the raw PR, again while it is open and GitHub has not computed whether it can be merged.
+     *
+     * @param {number} number Pull request number.
+     * @returns {Promise<object>} Raw pull request.
+     */
+    async #fetchPullRequest(number) {
+        return this.#fetchPullRequestRec({
+            number,
+            fetchNumber: 1,
+        });
+    }
+
+    /**
+     * Fetches the raw PR and fetches it again when it is open and its mergeability is not computed yet.
      *
      * @param {object} options
      * @param {number} options.number Pull request number.
      * @param {number} options.fetchNumber Ordinal of the fetch being made, starting at one.
      * @returns {Promise<object>} Raw pull request.
      */
-    async #fetchPullRequest({
+    async #fetchPullRequestRec({
         number,
         fetchNumber,
     }) {
@@ -412,7 +422,7 @@ export default class GitHub {
 
         await this.#waitBeforeFetchingAgain(fetchNumber);
 
-        return this.#fetchPullRequest({
+        return this.#fetchPullRequestRec({
             number,
             fetchNumber: fetchNumber + 1,
         });
