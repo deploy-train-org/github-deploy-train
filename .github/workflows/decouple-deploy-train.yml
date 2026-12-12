@@ -11,6 +11,11 @@ on:
         description: Target branch of the PRs opened for the new trains
         type: string
         required: true
+      factor:
+        description: Number of smaller trains the failed train is split into
+        type: number
+        required: false
+        default: 2
     secrets:
       token:
         description: Personal access token with read and write on contents, pull requests and workflows
@@ -49,3 +54,4 @@ jobs:
           token: ${{ secrets.token }}
           target-branch: ${{ inputs.target-branch }}
           failed-train-branch: ${{ inputs.failed-train-branch }}
+          factor: ${{ inputs.factor }}

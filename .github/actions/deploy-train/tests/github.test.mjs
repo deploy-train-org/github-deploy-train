@@ -14,10 +14,15 @@ const octokit = {
             createRef: jest.fn(),
             deleteRef: jest.fn(),
         },
-        repos: { merge: jest.fn() },
+        repos: {
+            merge: jest.fn(),
+            compareCommitsWithBasehead: jest.fn(),
+            listPullRequestsAssociatedWithCommit: jest.fn(),
+        },
         issues: { createComment: jest.fn() },
     },
     graphql: jest.fn(),
+    paginate: jest.fn(),
 };
 
 jest.unstable_mockModule('@actions/github', () => ({
@@ -47,7 +52,7 @@ let gitHub;
 
 beforeEach(() => {
     jest.clearAllMocks();
-    gitHub = new GitHub({ token: 'token' });
+    gitHub = new GitHub('token');
 });
 
 describe('listEligiblePullRequests', () => {
@@ -183,39 +188,69 @@ describe('openPullRequest', () => {
     });
 });
 
-describe('getPullRequests', () => {
-    it('returns only open PRs with their auto merge state', async () => {
+describe('findPullRequestsByNumbers', () => {
+    it('fetches each PR in order', async () => {
         octokit.rest.pulls.get.mockImplementation(async ({ pull_number }) => ({
-            data: rawPullRequest(pull_number, {
-                state: pull_number === 2 ? 'closed' : 'open',
-                auto_merge: pull_number === 1 ? { enabled_by: {} } : null,
-            }),
+            data: rawPullRequest(pull_number),
         }));
 
-        const result = await gitHub.getPullRequests({ numbers: [1, 2, 3] });
+        const result = await gitHub.findPullRequestsByNumbers([3, 1]);
 
-        expect(result).toEqual([
-            {
-                id: 'node-1',
-                number: 1,
-                title: 'Title 1',
-                url: 'https://example.com/1',
-                branch: 'branch-1',
-                sha: 'sha-1',
-                hasAutoMerge: true,
-                isOpen: true,
-            },
-            {
-                id: 'node-3',
-                number: 3,
-                title: 'Title 3',
-                url: 'https://example.com/3',
-                branch: 'branch-3',
-                sha: 'sha-3',
-                hasAutoMerge: false,
-                isOpen: true,
-            },
+        expect(result.map(pullRequest => pullRequest.getNumber())).toEqual([3, 1]);
+        expect(result[0]).toBeInstanceOf(PullRequest);
+    });
+});
+
+describe('listMergedPullRequests', () => {
+    function commit(sha, parents) {
+        return { sha, parents: parents.map(parent => ({ sha: parent })) };
+    }
+
+    function mockCommits(commits) {
+        octokit.paginate.mockImplementation(async (route, parameters, mapFunction) => mapFunction({ data: { commits } }));
+    }
+
+    beforeEach(() => {
+        octokit.rest.pulls.get.mockImplementation(async ({ pull_number }) => ({
+            data: rawPullRequest(pull_number),
+        }));
+        octokit.rest.repos.listPullRequestsAssociatedWithCommit.mockImplementation(async ({ commit_sha }) => ({
+            data: [
+                rawPullRequest(99, { head: { sha: 'train-head', ref: 'train' } }),
+                rawPullRequest(Number(commit_sha.replace('head-', '')), { head: { sha: commit_sha, ref: 'b' } }),
+            ],
+        }));
+    });
+
+    it('follows the first parents and reads the second parent of each merge', async () => {
+        mockCommits([
+            commit('head-1', ['base']),
+            commit('merge-1', ['base', 'head-1']),
+            commit('head-2', ['base']),
+            commit('merge-2', ['merge-1', 'head-2']),
         ]);
+
+        const result = await gitHub.listMergedPullRequests({ targetBranch: 'main', branch: 'train' });
+
+        expect(result.map(pullRequest => pullRequest.getNumber())).toEqual([1, 2]);
+        expect(octokit.paginate).toHaveBeenCalledWith(
+            octokit.rest.repos.compareCommitsWithBasehead,
+            {
+                owner: 'octo',
+                repo: 'train',
+                basehead: 'main...train',
+                per_page: 100,
+            },
+            expect.any(Function),
+        );
+    });
+
+    it('fails when no PR has the commit as head', async () => {
+        octokit.rest.repos.listPullRequestsAssociatedWithCommit.mockResolvedValue({ data: [] });
+        mockCommits([commit('merge-1', ['base', 'head-1'])]);
+
+        await expect(gitHub.listMergedPullRequests({ targetBranch: 'main', branch: 'train' }))
+            .rejects.toThrow('No pull request has head-1 as head');
     });
 });
 
@@ -265,7 +300,7 @@ describe('closeTrain', () => {
 
 describe('enableAutoMergePullRequest', () => {
     it('runs the graphql mutation', async () => {
-        await gitHub.enableAutoMergePullRequest({ pullRequestNodeId: 'node-1' });
+        await gitHub.enableAutoMergePullRequest('node-1');
 
         expect(octokit.graphql).toHaveBeenCalledWith(
             expect.stringContaining('enablePullRequestAutoMerge'),

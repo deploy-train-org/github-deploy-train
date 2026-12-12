@@ -31,6 +31,7 @@ const inputs = {
     'max-pull-requests': '5',
     'max-wait-minutes': '2',
     'failed-train-branch': 'failed',
+    factor: '3',
 };
 
 let importCount = 0;
@@ -72,7 +73,7 @@ it('departs and sets every output', async () => {
 
     await runAction();
 
-    expect(GitHub).toHaveBeenCalledWith({ token: 'token' });
+    expect(GitHub).toHaveBeenCalledWith('token');
     expect(DepartDeployTrain).toHaveBeenCalledWith({
         github: expect.any(GitHub),
         label: 'Ready',
@@ -106,6 +107,7 @@ it('decouples a failed train', async () => {
         github: expect.any(GitHub),
         targetBranch: 'main',
         failedTrainBranch: 'failed',
+        factor: 3,
         log: core.info,
     });
     expect(decouple).toHaveBeenCalledTimes(1);

@@ -30,6 +30,10 @@ inputs:
     description: Branch of the train whose validate failed, used by decouple
     required: false
     default: ''
+  factor:
+    description: Number of smaller trains the failed train is split into, used by decouple
+    required: false
+    default: '2'
 
 outputs:
   pull-requests:

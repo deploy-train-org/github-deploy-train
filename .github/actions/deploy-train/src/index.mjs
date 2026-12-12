@@ -26,7 +26,7 @@ function getRequiredInput(name) {
  */
 async function depart() {
     const departDeployTrain = new DepartDeployTrain({
-        github: new GitHub({ token: getRequiredInput('token') }),
+        github: new GitHub(getRequiredInput('token')),
         label: getRequiredInput('label'),
         pullRequestTitle: getRequiredInput('pull-request-title'),
         targetBranch: getRequiredInput('target-branch'),
@@ -77,9 +77,10 @@ async function depart() {
  */
 async function decouple() {
     const decoupleDeployTrain = new DecoupleDeployTrain({
-        github: new GitHub({ token: getRequiredInput('token') }),
+        github: new GitHub(getRequiredInput('token')),
         targetBranch: getRequiredInput('target-branch'),
         failedTrainBranch: getRequiredInput('failed-train-branch'),
+        factor: Number(getRequiredInput('factor')),
         log: core.info,
     });
 

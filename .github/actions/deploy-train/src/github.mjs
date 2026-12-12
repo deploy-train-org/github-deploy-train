@@ -1,5 +1,7 @@
 import * as github from '@actions/github';
+import Commit from './commit.mjs';
 import DeployTrainBranch from './deploy-train-branch.mjs';
+import DeployTrainCommits from './deploy-train-commits.mjs';
 import PullRequest from './pull-request.mjs';
 
 /**
@@ -25,10 +27,9 @@ export default class GitHub {
     /**
      * Creates the client and reads the current repository.
      *
-     * @param {object} options
-     * @param {string} options.token Token with access to the repository.
+     * @param {string} token Token with access to the repository.
      */
-    constructor({ token }) {
+    constructor(token) {
         const { owner, repo } = github.context.repo;
 
         this.#octokit = github.getOctokit(token);
@@ -61,13 +62,9 @@ export default class GitHub {
             `label:"${label}"`,
         ].join(' ');
 
-        const items = await this.#searchPullRequests({ search });
+        const items = await this.#searchPullRequests(search);
 
-        const pullRequests = [];
-
-        for (const item of items) {
-            pullRequests.push(await this.#findPullRequestByNumber(item.number));
-        }
+        const pullRequests = await this.findPullRequestsByNumbers(items.map(item => item.number));
 
         return pullRequests
             .filter(pullRequest => pullRequest.getMergeable())
@@ -77,11 +74,10 @@ export default class GitHub {
     /**
      * Searches PRs with a GitHub search query.
      *
-     * @param {object} options
-     * @param {string} options.search Search query.
+     * @param {string} search Search query.
      * @returns {Promise<object[]>} Raw search results.
      */
-    async #searchPullRequests({ search }) {
+    async #searchPullRequests(search) {
         const { data } = await this.#octokit.rest.search.issuesAndPullRequests({
             q: search,
             per_page: 100,
@@ -97,7 +93,7 @@ export default class GitHub {
      * @returns {Promise<PullRequest>}
      */
     async #findPullRequestByNumber(pullRequestNumber) {
-        const pullRequest = await this.#fetchPullRequest({ number: pullRequestNumber });
+        const pullRequest = await this.#fetchPullRequest(pullRequestNumber);
 
         return new PullRequest({
             nodeId: pullRequest.node_id,
@@ -151,7 +147,7 @@ export default class GitHub {
                 pullRequests,
             });
         } catch (error) {
-            await this.#deleteBranch({ branch: name });
+            await this.#deleteBranch(name);
 
             throw error;
         }
@@ -162,11 +158,10 @@ export default class GitHub {
     /**
      * Fetches the raw PR data.
      *
-     * @param {object} options
-     * @param {number} options.number Pull request number.
+     * @param {number} number Pull request number.
      * @returns {Promise<object>}
      */
-    async #fetchPullRequest({ number }) {
+    async #fetchPullRequest(number) {
         const { data } = await this.#octokit.rest.pulls.get({
             owner: this.#owner,
             repo: this.#repo,
@@ -199,11 +194,10 @@ export default class GitHub {
     /**
      * Closes a PR.
      *
-     * @param {object} options
-     * @param {number} options.number Pull request number.
+     * @param {number} number Pull request number.
      * @returns {Promise<void>}
      */
-    async #closePullRequest({ number }) {
+    async #closePullRequest(number) {
         await this.#octokit.rest.pulls.update({
             owner: this.#owner,
             repo: this.#repo,
@@ -235,11 +229,10 @@ export default class GitHub {
     /**
      * Deletes a branch.
      *
-     * @param {object} options
-     * @param {string} options.branch Branch name.
+     * @param {string} branch Branch name.
      * @returns {Promise<void>}
      */
-    async #deleteBranch({ branch }) {
+    async #deleteBranch(branch) {
         await this.#octokit.rest.git.deleteRef({
             owner: this.#owner,
             repo: this.#repo,
@@ -326,31 +319,99 @@ export default class GitHub {
     }
 
     /**
-     * Fetches the open PRs with the given numbers.
+     * Fetches the PRs with the given numbers.
      *
-     * @param {object} options
-     * @param {number[]} options.numbers Pull request numbers.
-     * @returns {Promise<object[]>}
+     * @param {number[]} numbers Pull request numbers.
+     * @returns {Promise<PullRequest[]>}
      */
-    async getPullRequests({ numbers }) {
+    async findPullRequestsByNumbers(numbers) {
         const pullRequests = [];
 
         for (const number of numbers) {
-            const data = await this.#fetchPullRequest({ number });
-
-            pullRequests.push({
-                id: data.node_id,
-                number: data.number,
-                title: data.title,
-                url: data.html_url,
-                branch: data.head.ref,
-                sha: data.head.sha,
-                hasAutoMerge: data.auto_merge !== null,
-                isOpen: data.state === 'open',
-            });
+            pullRequests.push(await this.#findPullRequestByNumber(number));
         }
 
-        return pullRequests.filter((pullRequest) => pullRequest.isOpen);
+        return pullRequests;
+    }
+
+    /**
+     * Lists the PRs merged into a train branch, found from its merge commits.
+     * Each merge commit has the PR head commit as second parent.
+     *
+     * @param {object} options
+     * @param {string} options.targetBranch Target branch the train started from.
+     * @param {string} options.branch Train branch.
+     * @returns {Promise<PullRequest[]>} PRs in merge order.
+     */
+    async listMergedPullRequests({
+        targetBranch,
+        branch,
+    }) {
+        const commits = await this.#listCommits({ targetBranch, branch });
+
+        const deployTrainCommits = new DeployTrainCommits(commits);
+
+        const headShas = deployTrainCommits.getPullRequestHeadShas();
+
+        const pullRequests = [];
+
+        for (const sha of headShas) {
+            const pullRequest = await this.#findPullRequestByHeadSha(sha);
+
+            pullRequests.push(await this.#findPullRequestByNumber(pullRequest.number));
+        }
+
+        return pullRequests;
+    }
+
+    /**
+     * Lists the commits a branch has beyond the target branch.
+     *
+     * @param {object} options
+     * @param {string} options.targetBranch Target branch to compare against.
+     * @param {string} options.branch Branch with the extra commits.
+     * @returns {Promise<Commit[]>}
+     */
+    async #listCommits({
+        targetBranch,
+        branch,
+    }) {
+        return this.#octokit.paginate(
+            this.#octokit.rest.repos.compareCommitsWithBasehead,
+            {
+                owner: this.#owner,
+                repo: this.#repo,
+                basehead: `${targetBranch}...${branch}`,
+                per_page: 100,
+            },
+            response => response.data.commits.map(commit => new Commit({
+                sha: commit.sha,
+                parentShas: commit.parents.map(parent => parent.sha),
+            })),
+        );
+    }
+
+    /**
+     * Finds the PR whose head is the given commit.
+     *
+     * @param {string} sha Commit SHA.
+     * @returns {Promise<object>} Raw PR data.
+     * @throws {Error} When no PR has the commit as head.
+     */
+    async #findPullRequestByHeadSha(sha) {
+        const { data } = await this.#octokit.rest.repos.listPullRequestsAssociatedWithCommit({
+            owner: this.#owner,
+            repo: this.#repo,
+            commit_sha: sha,
+        });
+
+        const pullRequest = data.find(item => item.head.sha === sha);
+
+        if (!pullRequest) {
+            throw new Error(`No pull request has ${sha} as head`);
+        }
+
+        return pullRequest;
     }
 
     /**
@@ -382,10 +443,10 @@ export default class GitHub {
                 comment,
             });
 
-            await this.#closePullRequest({ number: pullRequest.number });
+            await this.#closePullRequest(pullRequest.number);
         }
 
-        await this.#deleteBranch({ branch });
+        await this.#deleteBranch(branch);
 
         return openPullRequests[0].title;
     }
@@ -393,11 +454,10 @@ export default class GitHub {
     /**
      * Enables auto merge on a PR.
      *
-     * @param {object} options
-     * @param {string} options.pullRequestNodeId GraphQL node ID of the PR.
+     * @param {string} pullRequestNodeId GraphQL node ID of the PR.
      * @returns {Promise<void>}
      */
-    async enableAutoMergePullRequest({ pullRequestNodeId }) {
+    async enableAutoMergePullRequest(pullRequestNodeId) {
         const graphqlQuery = `
             mutation(
                 $pullRequestNodeId: ID!

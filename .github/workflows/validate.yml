@@ -40,7 +40,7 @@ jobs:
 
   decouple-deploy-train:
     needs: validate
-    if: failure() && startsWith(github.head_ref, 'deploy-train/prs-')
+    if: failure() && startsWith(github.head_ref, 'deploy-train-to-')
     permissions:
       contents: write
       pull-requests: write
