@@ -1,3 +1,5 @@
+import BoardDeployTrain from './board-deploy-train.mjs';
+
 /**
  * Resolves after the given milliseconds.
  *
@@ -34,13 +36,6 @@ export default class DepartDeployTrain {
     #targetBranch;
 
     /**
-     * Title of the train PR.
-     *
-     * @type {string}
-     */
-    #pullRequestTitle;
-
-    /**
      * Maximum number of PRs on the train.
      *
      * @type {number}
@@ -60,6 +55,13 @@ export default class DepartDeployTrain {
      * @type {(message: string) => void}
      */
     #log;
+
+    /**
+     * Boards PRs on a train.
+     *
+     * @type {BoardDeployTrain}
+     */
+    #boardDeployTrain;
 
     /**
      * Milliseconds between polls for eligible PRs.
@@ -94,14 +96,6 @@ export default class DepartDeployTrain {
             throw new TypeError('Label cannot be blank');
         }
 
-        if (!targetBranch) {
-            throw new TypeError('Target branch cannot be blank');
-        }
-
-        if (!pullRequestTitle) {
-            throw new TypeError('Pull request title cannot be blank');
-        }
-
         if (!Number.isInteger(maxPullRequests) || maxPullRequests <= 0) {
             throw new TypeError('Max pull requests must be a positive integer');
         }
@@ -113,10 +107,15 @@ export default class DepartDeployTrain {
         this.#github = github;
         this.#label = label;
         this.#targetBranch = targetBranch;
-        this.#pullRequestTitle = pullRequestTitle;
         this.#maxPullRequests = maxPullRequests;
         this.#maxWaitMinutes = maxWaitMinutes;
         this.#log = log;
+        this.#boardDeployTrain = new BoardDeployTrain({
+            github,
+            targetBranch,
+            pullRequestTitle,
+            log,
+        });
     }
 
     /**
@@ -128,7 +127,7 @@ export default class DepartDeployTrain {
         const {
             pullRequests,
             reason,
-        } = await this.#waitForPullRequests({ startedAt: Date.now() });
+        } = await this.#waitForPullRequests(Date.now());
 
         for (const pullRequest of pullRequests) {
             this.#log(`#${pullRequest.getNumber()} ${pullRequest.getTitle()} (${pullRequest.getBranch()}) ${pullRequest.getUrl()}`);
@@ -147,7 +146,7 @@ export default class DepartDeployTrain {
         const {
             branch,
             pullRequestUrl,
-        } = await this.#boardPullRequests({ pullRequests });
+        } = await this.#boardDeployTrain.board(pullRequests);
 
         return {
             pullRequests,
@@ -159,11 +158,10 @@ export default class DepartDeployTrain {
     /**
      * Polls for eligible PRs until the maximum or the wait limit.
      *
-     * @param {object} options
-     * @param {number} options.startedAt Timestamp of the first poll in milliseconds.
+     * @param {number} startedAt Timestamp of the first poll in milliseconds.
      * @returns {Promise<{ pullRequests: PullRequest[], reason: string }>}
      */
-    async #waitForPullRequests({ startedAt }) {
+    async #waitForPullRequests(startedAt) {
         const pullRequests = await this.#github.listEligiblePullRequests({
             label: this.#label,
             targetBranch: this.#targetBranch,
@@ -195,7 +193,7 @@ export default class DepartDeployTrain {
 
         await this.#waitForNextPoll();
 
-        return this.#waitForPullRequests({ startedAt });
+        return this.#waitForPullRequests(startedAt);
     }
 
     /**
@@ -205,57 +203,5 @@ export default class DepartDeployTrain {
      */
     async #waitForNextPoll() {
         await sleep(this.#pollIntervalMilliseconds);
-    }
-
-    /**
-     * Enables auto merge directly or opens a train PR.
-     *
-     * @param {object} options
-     * @param {PullRequest[]} options.pullRequests PRs to board.
-     * @returns {Promise<{ branch?: string, pullRequestUrl: string }>}
-     */
-    async #boardPullRequests({ pullRequests }) {
-        if (pullRequests.length === 1) {
-            const [pullRequest] = pullRequests;
-
-            await this.#github.enableAutoMergePullRequest({
-                pullRequestNodeId: pullRequest.getNodeId(),
-            });
-
-            this.#log(`No train needed for #${pullRequest.getNumber()}`);
-
-            return {
-                pullRequestUrl: pullRequest.getUrl(),
-            };
-        }
-
-        const branch = await this.#github.createMergedBranch({
-            targetBranch: this.#targetBranch,
-            pullRequests,
-        });
-
-        this.#log(`Branch ${branch} created with ${pullRequests.length} PRs`);
-
-        const pullRequestBody = pullRequests
-            .map(pullRequest => `- #${pullRequest.getNumber()} ${pullRequest.getTitle()}`)
-            .join('\n');
-
-        const openedPullRequest = await this.#github.openPullRequest({
-            head: branch,
-            targetBranch: this.#targetBranch,
-            pullRequestTitle: this.#pullRequestTitle,
-            pullRequestBody,
-        });
-
-        await this.#github.enableAutoMergePullRequest({
-            pullRequestNodeId: openedPullRequest.getNodeId(),
-        });
-
-        this.#log(`PR opened: ${openedPullRequest.getUrl()}`);
-
-        return {
-            branch,
-            pullRequestUrl: openedPullRequest.getUrl(),
-        };
     }
 }

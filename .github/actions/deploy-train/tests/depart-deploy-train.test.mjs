@@ -68,49 +68,10 @@ it('enables auto merge directly for a single PR', async () => {
         branch: undefined,
         pullRequestUrl: 'https://example.com/1',
     });
-    expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith({
-        pullRequestNodeId: 'node-1',
-    });
+    expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith('node-1');
     expect(log).toHaveBeenCalledWith('#1 Title 1 (branch-1) https://example.com/1');
     expect(log).toHaveBeenCalledWith('Departing, max-wait-minutes (0) elapsed');
     expect(log).toHaveBeenCalledWith('No train needed for #1');
-});
-
-it('creates the train branch and PR for several PRs when the maximum is reached', async () => {
-    const pullRequests = [pullRequest(1), pullRequest(2), pullRequest(3)];
-    github.listEligiblePullRequests.mockResolvedValue(pullRequests);
-    github.createMergedBranch.mockResolvedValue('train-branch');
-    github.openPullRequest.mockResolvedValue({
-        ...pullRequest(99),
-        getNodeId: () => 'train-node',
-        getUrl: () => 'https://example.com/train',
-    });
-
-    const departDeployTrain = new DepartDeployTrain({ ...baseOptions, log });
-
-    const result = await departDeployTrain.depart();
-
-    expect(result).toEqual({
-        pullRequests,
-        branch: 'train-branch',
-        pullRequestUrl: 'https://example.com/train',
-    });
-    expect(github.createMergedBranch).toHaveBeenCalledWith({
-        targetBranch: 'main',
-        pullRequests,
-    });
-    expect(github.openPullRequest).toHaveBeenCalledWith({
-        head: 'train-branch',
-        targetBranch: 'main',
-        pullRequestTitle: 'Train',
-        pullRequestBody: '- #1 Title 1\n- #2 Title 2\n- #3 Title 3',
-    });
-    expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith({
-        pullRequestNodeId: 'train-node',
-    });
-    expect(log).toHaveBeenCalledWith('Departing, max-pull-requests (3) reached');
-    expect(log).toHaveBeenCalledWith('Branch train-branch created with 3 PRs');
-    expect(log).toHaveBeenCalledWith('PR opened: https://example.com/train');
 });
 
 it('waits and polls again until the maximum is reached', async () => {
