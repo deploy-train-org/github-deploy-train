@@ -424,10 +424,7 @@ export default class GitHub {
 
         const fetchesDone = this.#mergeabilityMaxAttempts - attemptsLeft + 1;
 
-        await sleep(Math.min(
-            this.#mergeabilityInitialDelayMilliseconds * 2 ** (fetchesDone - 1),
-            this.#mergeabilityMaxDelayMilliseconds,
-        ));
+        await sleep(this.#mergeabilityDelayMilliseconds(fetchesDone));
 
         return this.#fetchPullRequestWithComputedMergeability({
             number,
@@ -694,5 +691,19 @@ export default class GitHub {
         });
 
         return data;
+    }
+
+    /**
+     * Computes the wait before fetching again a PR whose mergeability is not computed yet.
+     * It starts at the initial delay, doubles after each fetch and never exceeds the maximum delay.
+     *
+     * @param {number} fetchesDone Number of fetches done so far, at least one.
+     * @returns {number} Milliseconds to wait.
+     */
+    #mergeabilityDelayMilliseconds(fetchesDone) {
+        return Math.min(
+            this.#mergeabilityInitialDelayMilliseconds * 2 ** (fetchesDone - 1),
+            this.#mergeabilityMaxDelayMilliseconds,
+        );
     }
 }
