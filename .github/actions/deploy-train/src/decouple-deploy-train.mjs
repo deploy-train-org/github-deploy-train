@@ -30,7 +30,7 @@ export default class DecoupleDeployTrain {
      *
      * @type {number}
      */
-    #factor;
+    #decoupleFactor;
 
     /**
      * Title of the PRs opened for the new trains.
@@ -54,16 +54,16 @@ export default class DecoupleDeployTrain {
      * @param {string} options.baseBranch Base branch of the train.
      * @param {string} options.failedTrainBranch Branch of the failed train.
      * @param {string} options.pullRequestTitle Title of the PRs opened for the new trains.
-     * @param {number} options.factor Number of trains to split into.
+     * @param {number} options.decoupleFactor Number of trains to split into.
      * @param {(message: string) => void} options.log Logs a message.
-     * @throws {TypeError} When a branch or the title is blank or the factor is not an integer above one.
+     * @throws {TypeError} When a branch or the title is blank or the decouple factor is not an integer above one.
      */
     constructor({
         github,
         baseBranch,
         failedTrainBranch,
         pullRequestTitle,
-        factor,
+        decoupleFactor,
         log,
     }) {
         if (!baseBranch) {
@@ -78,15 +78,15 @@ export default class DecoupleDeployTrain {
             throw new TypeError('Pull request title cannot be blank');
         }
 
-        if (!Number.isInteger(factor) || factor < 2) {
-            throw new TypeError('Factor must be an integer of at least 2');
+        if (!Number.isInteger(decoupleFactor) || decoupleFactor < 2) {
+            throw new TypeError('Decouple factor must be an integer of at least 2');
         }
 
         this.#github = github;
         this.#baseBranch = baseBranch;
         this.#failedTrainBranch = failedTrainBranch;
         this.#pullRequestTitle = pullRequestTitle;
-        this.#factor = factor;
+        this.#decoupleFactor = decoupleFactor;
         this.#log = log;
     }
 
@@ -168,7 +168,7 @@ export default class DecoupleDeployTrain {
     }
 
     /**
-     * Splits PRs into the factor number of groups, in order and with sizes that differ by at most one.
+     * Splits PRs into the decouple factor number of groups, in order and with sizes that differ by at most one.
      * Never creates more groups than PRs.
      * Each group starts at its proportional position in the list, rounded to the nearest PR.
      *
@@ -176,7 +176,7 @@ export default class DecoupleDeployTrain {
      * @yields {PullRequest[]} One group of PRs.
      */
     *#splitPullRequests(pullRequests) {
-        const groupCount = Math.min(this.#factor, pullRequests.length);
+        const groupCount = Math.min(this.#decoupleFactor, pullRequests.length);
         const pullRequestsPerGroup = pullRequests.length / groupCount;
 
         for (let groupIndex = 0; groupIndex < groupCount; groupIndex++) {

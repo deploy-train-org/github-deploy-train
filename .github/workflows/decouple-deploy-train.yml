@@ -15,7 +15,7 @@ on:
         description: Title of the PRs opened for the new trains
         type: string
         required: true
-      factor:
+      decouple-factor:
         description: Number of smaller trains the failed train is split into
         type: number
         required: false
@@ -59,4 +59,4 @@ jobs:
           base-branch: ${{ inputs.base-branch }}
           failed-train-branch: ${{ inputs.failed-train-branch }}
           pull-request-title: ${{ inputs.pull-request-title }}
-          factor: ${{ inputs.factor }}
+          decouple-factor: ${{ inputs.decouple-factor }}

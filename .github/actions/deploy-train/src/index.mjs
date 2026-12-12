@@ -81,7 +81,7 @@ async function decouple() {
         baseBranch: getRequiredInput('base-branch'),
         failedTrainBranch: getRequiredInput('failed-train-branch'),
         pullRequestTitle: getRequiredInput('pull-request-title'),
-        factor: Number(getRequiredInput('factor')),
+        decoupleFactor: Number(getRequiredInput('decouple-factor')),
         log: core.info,
     });
 
