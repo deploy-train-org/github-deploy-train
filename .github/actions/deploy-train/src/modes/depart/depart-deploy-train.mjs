@@ -189,7 +189,7 @@ export default class DepartDeployTrain {
     }
 
     /**
-     * Lists the PRs that can board, up to the maximum.
+     * Lists the PRs that can board, oldest first, up to the maximum.
      * They have the ready label, are not on a train yet, wait for no review, have no requested changes and are not queued.
      *
      * @returns {Promise<PullRequest[]>}
@@ -206,6 +206,7 @@ export default class DepartDeployTrain {
 
         return pullRequests
             .filter(pullRequest => pullRequest.isBoardable())
+            .sort((first, second) => first.getNumber() - second.getNumber())
             .slice(0, this.#maxPullRequests);
     }
 
