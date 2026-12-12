@@ -36,6 +36,14 @@ it('names branches created at different times differently', () => {
     expect(first.getName()).not.toBe(second.getName());
 });
 
+it.each([
+    ['deploy-train-to-main/2026-12-12T20-30-15-123Z', 'main', true],
+    ['deploy-train-to-qa/2026-12-12T20-30-15-123Z', 'main', false],
+    ['test/scenario-1234', 'main', false],
+])('tells whether %s is a train branch of %s: %s', (branch, baseBranch, expected) => {
+    expect(DeployTrainBranch.isTrainBranch({ branch, baseBranch })).toBe(expected);
+});
+
 it.each(['', null])('rejects base branch %p', baseBranch => {
     expect(() => new DeployTrainBranch(baseBranch)).toThrow('Base branch cannot be blank');
 });

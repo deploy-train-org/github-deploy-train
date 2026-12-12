@@ -51,6 +51,17 @@ it.each([
     expect(pullRequest.isBoardable()).toBe(boardable);
 });
 
+it.each([
+    [true, true, false],
+    [false, true, true],
+    [null, false, false],
+])('with mergeable %s the mergeability is known %s and the conflict is %s', (mergeable, known, conflict) => {
+    const pullRequest = new PullRequest({ ...validFields, mergeable });
+
+    expect(pullRequest.isMergeabilityKnown()).toBe(known);
+    expect(pullRequest.hasConflict()).toBe(conflict);
+});
+
 it.each(['unknown', 'true', 1])('rejects mergeable %s', mergeable => {
     expect(() => new PullRequest({ ...validFields, mergeable }))
         .toThrow('Mergeable must be true, false or null');
