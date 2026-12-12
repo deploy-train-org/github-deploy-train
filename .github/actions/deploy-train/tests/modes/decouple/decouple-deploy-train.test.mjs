@@ -1,7 +1,7 @@
 import { jest } from '@jest/globals';
 
-import DecoupleDeployTrain from '../../src/decouple/decouple-deploy-train.mjs';
-import PullRequest from '../../src/pull-request.mjs';
+import DecoupleDeployTrain from '../../../src/modes/decouple/decouple-deploy-train.mjs';
+import PullRequest from '../../../src/pull-request.mjs';
 
 function pullRequest(number) {
     return new PullRequest({

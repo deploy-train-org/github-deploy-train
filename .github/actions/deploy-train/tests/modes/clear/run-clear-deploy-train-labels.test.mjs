@@ -12,10 +12,10 @@ const GitHub = jest.fn(function (options) {
 });
 
 jest.unstable_mockModule('@actions/core', () => core);
-jest.unstable_mockModule('../../src/github.mjs', () => ({ default: GitHub }));
-jest.unstable_mockModule('../../src/clear/clear-deploy-train-labels.mjs', () => ({ default: ClearDeployTrainLabels }));
+jest.unstable_mockModule('../../../src/github.mjs', () => ({ default: GitHub }));
+jest.unstable_mockModule('../../../src/modes/clear/clear-deploy-train-labels.mjs', () => ({ default: ClearDeployTrainLabels }));
 
-const { default: runClearDeployTrainLabels } = await import('../../src/clear/run-clear-deploy-train-labels.mjs');
+const { default: runClearDeployTrainLabels } = await import('../../../src/modes/clear/run-clear-deploy-train-labels.mjs');
 
 const inputs = {
     token: 'token',

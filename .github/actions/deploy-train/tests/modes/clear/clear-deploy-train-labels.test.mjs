@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
 
-const { default: ClearDeployTrainLabels } = await import('../../src/clear/clear-deploy-train-labels.mjs');
+const { default: ClearDeployTrainLabels } = await import('../../../src/modes/clear/clear-deploy-train-labels.mjs');
 
 const github = {
     removeLabelFromPullRequest: jest.fn(),

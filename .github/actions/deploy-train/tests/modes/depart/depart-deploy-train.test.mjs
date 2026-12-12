@@ -1,7 +1,7 @@
 import { jest } from '@jest/globals';
 
-const { default: PullRequest } = await import('../../src/pull-request.mjs');
-const { default: DepartDeployTrain } = await import('../../src/depart/depart-deploy-train.mjs');
+const { default: PullRequest } = await import('../../../src/pull-request.mjs');
+const { default: DepartDeployTrain } = await import('../../../src/modes/depart/depart-deploy-train.mjs');
 
 function pullRequest(number, overrides = {}) {
     return new PullRequest({

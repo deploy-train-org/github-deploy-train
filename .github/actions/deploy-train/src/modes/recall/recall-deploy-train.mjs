@@ -1,5 +1,5 @@
-import BoardDeployTrain from '../board-deploy-train.mjs';
-import DeployTrainBranch from '../deploy-train-branch.mjs';
+import BoardDeployTrain from '../../board-deploy-train.mjs';
+import DeployTrainBranch from '../../deploy-train-branch.mjs';
 
 /**
  * Calls back the open trains that conflict with the base branch, so that their PRs can board again.

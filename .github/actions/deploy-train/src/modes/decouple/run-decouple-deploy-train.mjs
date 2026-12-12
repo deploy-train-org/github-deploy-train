@@ -1,7 +1,7 @@
 import * as core from '@actions/core';
 
-import GitHub from '../github.mjs';
-import getRequiredInput from '../get-required-input.mjs';
+import GitHub from '../../github.mjs';
+import getRequiredInput from '../../get-required-input.mjs';
 import DecoupleDeployTrain from './decouple-deploy-train.mjs';
 
 /**

@@ -11,10 +11,10 @@ const runRecallDeployTrain = jest.fn();
 const runClearDeployTrainLabels = jest.fn();
 
 jest.unstable_mockModule('@actions/core', () => core);
-jest.unstable_mockModule('../src/depart/run-depart-deploy-train.mjs', () => ({ default: runDepartDeployTrain }));
-jest.unstable_mockModule('../src/decouple/run-decouple-deploy-train.mjs', () => ({ default: runDecoupleDeployTrain }));
-jest.unstable_mockModule('../src/recall/run-recall-deploy-train.mjs', () => ({ default: runRecallDeployTrain }));
-jest.unstable_mockModule('../src/clear/run-clear-deploy-train-labels.mjs', () => ({ default: runClearDeployTrainLabels }));
+jest.unstable_mockModule('../src/modes/depart/run-depart-deploy-train.mjs', () => ({ default: runDepartDeployTrain }));
+jest.unstable_mockModule('../src/modes/decouple/run-decouple-deploy-train.mjs', () => ({ default: runDecoupleDeployTrain }));
+jest.unstable_mockModule('../src/modes/recall/run-recall-deploy-train.mjs', () => ({ default: runRecallDeployTrain }));
+jest.unstable_mockModule('../src/modes/clear/run-clear-deploy-train-labels.mjs', () => ({ default: runClearDeployTrainLabels }));
 
 let importCount = 0;
 

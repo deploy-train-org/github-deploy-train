@@ -12,10 +12,10 @@ const GitHub = jest.fn(function (options) {
 });
 
 jest.unstable_mockModule('@actions/core', () => core);
-jest.unstable_mockModule('../../src/github.mjs', () => ({ default: GitHub }));
-jest.unstable_mockModule('../../src/decouple/decouple-deploy-train.mjs', () => ({ default: DecoupleDeployTrain }));
+jest.unstable_mockModule('../../../src/github.mjs', () => ({ default: GitHub }));
+jest.unstable_mockModule('../../../src/modes/decouple/decouple-deploy-train.mjs', () => ({ default: DecoupleDeployTrain }));
 
-const { default: runDecoupleDeployTrain } = await import('../../src/decouple/run-decouple-deploy-train.mjs');
+const { default: runDecoupleDeployTrain } = await import('../../../src/modes/decouple/run-decouple-deploy-train.mjs');
 
 const inputs = {
     token: 'token',

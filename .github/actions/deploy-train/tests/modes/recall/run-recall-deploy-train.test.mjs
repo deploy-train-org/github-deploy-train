@@ -12,10 +12,10 @@ const GitHub = jest.fn(function (options) {
 });
 
 jest.unstable_mockModule('@actions/core', () => core);
-jest.unstable_mockModule('../../src/github.mjs', () => ({ default: GitHub }));
-jest.unstable_mockModule('../../src/recall/recall-deploy-train.mjs', () => ({ default: RecallDeployTrain }));
+jest.unstable_mockModule('../../../src/github.mjs', () => ({ default: GitHub }));
+jest.unstable_mockModule('../../../src/modes/recall/recall-deploy-train.mjs', () => ({ default: RecallDeployTrain }));
 
-const { default: runRecallDeployTrain } = await import('../../src/recall/run-recall-deploy-train.mjs');
+const { default: runRecallDeployTrain } = await import('../../../src/modes/recall/run-recall-deploy-train.mjs');
 
 const inputs = {
     token: 'token',
