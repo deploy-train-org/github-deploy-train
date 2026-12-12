@@ -66,7 +66,8 @@ it('splits the PRs found in the merge commits into the decouple factor number of
     expect(github.addLabelToPullRequest).toHaveBeenCalledTimes(5);
     const groups = github.createMergedBranch.mock.calls.map(([call]) => call.pullRequests.map(item => item.getNumber()));
     expect(groups).toEqual([[1, 2, 3], [4, 5]]);
-    expect(github.openPullRequest).toHaveBeenCalledWith(expect.objectContaining({ pullRequestTitle: 'Train title' }));
+    const titles = github.openPullRequest.mock.calls.map(([call]) => call.pullRequestTitle);
+    expect(titles).toEqual(['Train title (1/2)', 'Train title (2/2)']);
     expect(log).toHaveBeenCalledWith('Decoupling deploy-train-to-main/prs-1-2-3-4-5');
 });
 

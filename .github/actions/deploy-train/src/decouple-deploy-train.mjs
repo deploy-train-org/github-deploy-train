@@ -26,11 +26,11 @@ export default class DecoupleDeployTrain {
     #failedTrainBranch;
 
     /**
-     * Boards PRs on a train.
+     * Title of the PRs opened for the new trains, followed by the position of the train among the new ones.
      *
-     * @type {BoardDeployTrain}
+     * @type {string}
      */
-    #boardDeployTrain;
+    #pullRequestTitle;
 
     /**
      * Number of trains the failed train is split into.
@@ -53,7 +53,7 @@ export default class DecoupleDeployTrain {
      * @param {GitHub} options.github GitHub API client.
      * @param {string} options.baseBranch Base branch of the train.
      * @param {string} options.failedTrainBranch Branch of the failed train.
-     * @param {string} options.pullRequestTitle Title of the PRs opened for the new trains.
+     * @param {string} options.pullRequestTitle Title of the PRs opened for the new trains, which get the position of the train as a suffix such as (1/2).
      * @param {number} options.decoupleFactor Number of trains to split into.
      * @param {(message: string) => void} options.log Logs a message.
      * @throws {TypeError} When a branch or the title is blank or the decouple factor is not an integer above one.
@@ -85,14 +85,9 @@ export default class DecoupleDeployTrain {
         this.#github = github;
         this.#baseBranch = baseBranch;
         this.#failedTrainBranch = failedTrainBranch;
+        this.#pullRequestTitle = pullRequestTitle;
         this.#decoupleFactor = decoupleFactor;
         this.#log = log;
-        this.#boardDeployTrain = new BoardDeployTrain({
-            github,
-            baseBranch,
-            pullRequestTitle,
-            log,
-        });
     }
 
     /**
@@ -165,8 +160,17 @@ export default class DecoupleDeployTrain {
     async #boardGroups(pullRequests) {
         this.#log(`Decoupling ${this.#failedTrainBranch}`);
 
-        for (const group of this.#splitPullRequests(pullRequests)) {
-            await this.#boardDeployTrain.board(group);
+        const groups = [...this.#splitPullRequests(pullRequests)];
+
+        for (const [index, group] of groups.entries()) {
+            const boardDeployTrain = new BoardDeployTrain({
+                github: this.#github,
+                baseBranch: this.#baseBranch,
+                pullRequestTitle: `${this.#pullRequestTitle} (${index + 1}/${groups.length})`,
+                log: this.#log,
+            });
+
+            await boardDeployTrain.board(group);
         }
     }
 

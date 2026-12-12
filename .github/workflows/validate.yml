@@ -38,16 +38,30 @@ jobs:
       - name: Test
         run: npm test -w deploy-train
 
-  decouple-deploy-train:
+  main-decouple-deploy-train:
     needs: validate
-    if: failure() && startsWith(github.head_ref, 'deploy-train-to-')
+    if: failure() && startsWith(github.head_ref, 'deploy-train-to-') && github.base_ref == 'main'
     permissions:
       contents: write
       pull-requests: write
     uses: ./.github/workflows/decouple-deploy-train.yml
     with:
       failed-train-branch: ${{ github.head_ref }}
-      base-branch: ${{ github.base_ref }}
-      pull-request-title: ${{ github.event.pull_request.title }}
+      base-branch: main
+      pull-request-title: Decoupled Deploy Train To Main
+    secrets:
+      token: ${{ secrets.DEPLOY_TRAIN_TOKEN }}
+
+  qa-decouple-deploy-train:
+    needs: validate
+    if: failure() && startsWith(github.head_ref, 'deploy-train-to-') && github.base_ref == 'qa'
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/decouple-deploy-train.yml
+    with:
+      failed-train-branch: ${{ github.head_ref }}
+      base-branch: qa
+      pull-request-title: Decoupled Deploy Train To QA
     secrets:
       token: ${{ secrets.DEPLOY_TRAIN_TOKEN }}
