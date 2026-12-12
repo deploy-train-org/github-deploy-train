@@ -1,7 +1,7 @@
 import { jest } from '@jest/globals';
 
-import PullRequest from '../src/pull-request.mjs';
-import RecallDeployTrain from '../src/recall-deploy-train.mjs';
+import PullRequest from '../../src/pull-request.mjs';
+import RecallDeployTrain from '../../src/recall/recall-deploy-train.mjs';
 
 function pullRequest(number, overrides = {}) {
     return new PullRequest({

@@ -1,10 +1,10 @@
 import * as core from '@actions/core';
 
 import GitHub from './github.mjs';
-import DecoupleDeployTrain from './decouple-deploy-train.mjs';
-import DepartDeployTrain from './depart-deploy-train.mjs';
-import RecallDeployTrain from './recall-deploy-train.mjs';
-import ClearDeployTrainLabels from './clear-deploy-train-labels.mjs';
+import DecoupleDeployTrain from './decouple/decouple-deploy-train.mjs';
+import DepartDeployTrain from './depart/depart-deploy-train.mjs';
+import RecallDeployTrain from './recall/recall-deploy-train.mjs';
+import ClearDeployTrainLabels from './clear/clear-deploy-train-labels.mjs';
 
 /**
  * Reads a required action input.

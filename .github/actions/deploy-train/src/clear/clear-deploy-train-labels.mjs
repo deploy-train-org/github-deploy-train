@@ -1,4 +1,4 @@
-import BoardDeployTrain from './board-deploy-train.mjs';
+import BoardDeployTrain from '../board-deploy-train.mjs';
 
 /**
  * Removes the deploy train labels from a PR that is no longer open, so that reopening it does not board it by itself or keep it off the trains.

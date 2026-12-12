@@ -23,10 +23,10 @@ const GitHub = jest.fn(function (options) {
 
 jest.unstable_mockModule('@actions/core', () => core);
 jest.unstable_mockModule('../src/github.mjs', () => ({ default: GitHub }));
-jest.unstable_mockModule('../src/depart-deploy-train.mjs', () => ({ default: DepartDeployTrain }));
-jest.unstable_mockModule('../src/decouple-deploy-train.mjs', () => ({ default: DecoupleDeployTrain }));
-jest.unstable_mockModule('../src/recall-deploy-train.mjs', () => ({ default: RecallDeployTrain }));
-jest.unstable_mockModule('../src/clear-deploy-train-labels.mjs', () => ({ default: ClearDeployTrainLabels }));
+jest.unstable_mockModule('../src/depart/depart-deploy-train.mjs', () => ({ default: DepartDeployTrain }));
+jest.unstable_mockModule('../src/decouple/decouple-deploy-train.mjs', () => ({ default: DecoupleDeployTrain }));
+jest.unstable_mockModule('../src/recall/recall-deploy-train.mjs', () => ({ default: RecallDeployTrain }));
+jest.unstable_mockModule('../src/clear/clear-deploy-train-labels.mjs', () => ({ default: ClearDeployTrainLabels }));
 
 const inputs = {
     mode: 'depart',
