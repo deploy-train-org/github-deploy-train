@@ -33,7 +33,7 @@ it.each([
     ['depart', runDepartDeployTrain],
     ['decouple', runDecoupleDeployTrain],
     ['recall', runRecallDeployTrain],
-    ['clear', runClearDeployTrainLabels],
+    ['clear-labels', runClearDeployTrainLabels],
 ])('runs the %s mode', async (mode, runMode) => {
     await runAction(mode);
 
@@ -46,5 +46,5 @@ it('fails on an unknown mode', async () => {
     await runAction('other');
 
     expect(core.error).toHaveBeenCalledWith(expect.stringContaining('Error: Unknown mode other'));
-    expect(core.setFailed).toHaveBeenCalledWith('Unknown mode other, expected depart, decouple, recall or clear');
+    expect(core.setFailed).toHaveBeenCalledWith('Unknown mode other, expected depart, decouple, recall or clear-labels');
 });
