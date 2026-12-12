@@ -10,36 +10,42 @@ import sleep from './sleep.mjs';
 export default class GitHub {
     /**
      * Authenticated Octokit client.
+     *
      * @type {ReturnType<typeof github.getOctokit>}
      */
     #octokit;
 
     /**
      * Repository owner.
+     *
      * @type {string}
      */
     #owner;
 
     /**
      * Repository name.
+     *
      * @type {string}
      */
     #repo;
 
     /**
      * How many times to fetch an open PR whose mergeability is not computed yet before giving up.
+     *
      * @type {number}
      */
     #mergeabilityMaxAttempts = 12;
 
     /**
      * Milliseconds before the second fetch of a PR whose mergeability is not computed yet, doubled before each next fetch.
+     *
      * @type {number}
      */
     #mergeabilityInitialDelayMilliseconds = 1000;
 
     /**
      * Milliseconds that the delay between the fetches of a PR whose mergeability is not computed yet never exceeds.
+     *
      * @type {number}
      */
     #mergeabilityMaxDelayMilliseconds = 15 * 1000;

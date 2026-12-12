@@ -4,41 +4,56 @@
 export default class PullRequest {
     /**
      * GraphQL node ID.
+     *
      * @type {string}
      */
     #nodeId;
+
     /**
      * Pull request number.
+     *
      * @type {number}
      */
     #number;
+
     /**
      * Pull request title.
+     *
      * @type {string}
      */
     #title;
+
     /**
      * Pull request web URL.
+     *
      * @type {string}
      */
     #url;
+
     /**
      * Head commit SHA.
+     *
      * @type {string}
      */
     #sha;
+
     /**
      * Head branch name.
+     *
      * @type {string}
      */
     #branch;
+
     /**
      * Whether it can be merged, null while GitHub computes it.
+     *
      * @type {boolean | null}
      */
     #mergeable;
+
     /**
      * Whether auto merge is enabled.
+     *
      * @type {boolean}
      */
     #hasAutoMerge;
