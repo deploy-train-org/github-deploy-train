@@ -16,7 +16,7 @@ beforeEach(() => {
 it('removes the ready label and the boarded label', async () => {
     const clearDeployTrainLabels = new ClearDeployTrainLabels({ github, log });
 
-    await clearDeployTrainLabels.clear(7);
+    await clearDeployTrainLabels.clearLabels(7);
 
     expect(github.removeLabelFromPullRequest.mock.calls).toEqual([
         [{ number: 7, label: 'Ready To Deploy Train' }],

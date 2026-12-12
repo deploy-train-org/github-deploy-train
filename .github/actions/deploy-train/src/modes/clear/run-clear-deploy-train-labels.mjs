@@ -15,5 +15,5 @@ export default async function runClearDeployTrainLabels() {
         log: core.info,
     });
 
-    await clearDeployTrainLabels.clear(Number(getRequiredInput('pull-request-number')));
+    await clearDeployTrainLabels.clearLabels(Number(getRequiredInput('pull-request-number')));
 }
