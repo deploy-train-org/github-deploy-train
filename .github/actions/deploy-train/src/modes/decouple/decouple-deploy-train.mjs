@@ -99,7 +99,7 @@ export default class DecoupleDeployTrain {
     async decouple() {
         const pullRequests = await this.#listMergedPullRequests();
 
-        await this.#closeFailedTrainPullRequests();
+        const closedNumbers = await this.#closeFailedTrainPullRequests();
 
         await this.#deleteFailedTrainBranch();
 
@@ -108,7 +108,10 @@ export default class DecoupleDeployTrain {
             pullRequests,
         });
 
-        await this.#boardGroups(pullRequests);
+        await this.#boardGroups({
+            pullRequests,
+            closedNumbers,
+        });
     }
 
     /**
@@ -133,10 +136,10 @@ export default class DecoupleDeployTrain {
     /**
      * Comments on and closes the open PRs of the failed train.
      *
-     * @returns {Promise<void>}
+     * @returns {Promise<number[]>} Numbers of the PRs that were closed.
      */
     async #closeFailedTrainPullRequests() {
-        await this.#github.closeOpenPullRequests({
+        return this.#github.closeOpenPullRequests({
             branch: this.#failedTrainBranch,
             comment: 'Validation failed, this deploy train was split into smaller trains.',
         });
@@ -152,13 +155,22 @@ export default class DecoupleDeployTrain {
     }
 
     /**
-     * Splits the PRs into groups and boards each group on its own train.
+     * Splits the PRs into groups and boards each group on its own train, whose body points to the failed train.
      *
-     * @param {PullRequest[]} pullRequests PRs to split and board.
+     * @param {object} options
+     * @param {PullRequest[]} options.pullRequests PRs to split and board.
+     * @param {number[]} options.closedNumbers Numbers of the PRs of the failed train.
      * @returns {Promise<void>}
      */
-    async #boardGroups(pullRequests) {
+    async #boardGroups({
+        pullRequests,
+        closedNumbers,
+    }) {
         this.#log(`Decoupling ${this.#failedTrainBranch}`);
+
+        const pullRequestHeader = closedNumbers.length === 0
+            ? null
+            : `Decoupled from ${closedNumbers.map(number => `#${number}`).join(', ')}`;
 
         const groups = [...this.#splitPullRequests(pullRequests)];
 
@@ -167,6 +179,7 @@ export default class DecoupleDeployTrain {
                 github: this.#github,
                 baseBranch: this.#baseBranch,
                 pullRequestTitle: `${this.#pullRequestTitle} (${index + 1}/${groups.length})`,
+                pullRequestHeader,
                 log: this.#log,
             });
 

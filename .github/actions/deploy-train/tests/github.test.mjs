@@ -432,8 +432,9 @@ describe('closeOpenPullRequests', () => {
     it('does nothing when no PR is open for the branch', async () => {
         octokit.rest.pulls.list.mockResolvedValue({ data: [] });
 
-        await gitHub.closeOpenPullRequests({ branch: 'train', comment: 'Failed' });
+        const result = await gitHub.closeOpenPullRequests({ branch: 'train', comment: 'Failed' });
 
+        expect(result).toEqual([]);
         expect(octokit.rest.pulls.list).toHaveBeenCalledWith({
             owner: 'octo',
             repo: 'train',
@@ -449,8 +450,9 @@ describe('closeOpenPullRequests', () => {
             data: [rawPullRequest(4), rawPullRequest(5)],
         });
 
-        await gitHub.closeOpenPullRequests({ branch: 'train', comment: 'Failed' });
+        const result = await gitHub.closeOpenPullRequests({ branch: 'train', comment: 'Failed' });
 
+        expect(result).toEqual([4, 5]);
         expect(octokit.rest.issues.createComment).toHaveBeenCalledWith({
             owner: 'octo',
             repo: 'train',
