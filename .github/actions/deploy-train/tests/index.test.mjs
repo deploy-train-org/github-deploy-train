@@ -15,6 +15,8 @@ const decouple = jest.fn();
 const DecoupleDeployTrain = jest.fn();
 const recall = jest.fn();
 const RecallDeployTrain = jest.fn();
+const clear = jest.fn();
+const ClearDeployTrainLabels = jest.fn();
 const GitHub = jest.fn(function (options) {
     this.options = options;
 });
@@ -24,6 +26,7 @@ jest.unstable_mockModule('../src/github.mjs', () => ({ default: GitHub }));
 jest.unstable_mockModule('../src/depart-deploy-train.mjs', () => ({ default: DepartDeployTrain }));
 jest.unstable_mockModule('../src/decouple-deploy-train.mjs', () => ({ default: DecoupleDeployTrain }));
 jest.unstable_mockModule('../src/recall-deploy-train.mjs', () => ({ default: RecallDeployTrain }));
+jest.unstable_mockModule('../src/clear-deploy-train-labels.mjs', () => ({ default: ClearDeployTrainLabels }));
 
 const inputs = {
     mode: 'depart',
@@ -35,6 +38,7 @@ const inputs = {
     'max-wait-minutes': '2',
     'failed-train-branch': 'failed',
     'decouple-factor': '3',
+    'pull-request-number': '42',
 };
 
 let importCount = 0;
@@ -50,6 +54,9 @@ beforeEach(() => {
     core.getInput.mockImplementation(name => inputs[name]);
     RecallDeployTrain.mockImplementation(function () {
         this.recall = recall;
+    });
+    ClearDeployTrainLabels.mockImplementation(function () {
+        this.clear = clear;
     });
     DecoupleDeployTrain.mockImplementation(function () {
         this.decouple = decouple;
@@ -133,11 +140,23 @@ it('recalls the trains that conflict', async () => {
     expect(recall).toHaveBeenCalledTimes(1);
 });
 
+it('clears the deploy train labels of a PR', async () => {
+    inputs.mode = 'clear';
+
+    await runAction();
+
+    expect(ClearDeployTrainLabels).toHaveBeenCalledWith({
+        github: expect.any(GitHub),
+        log: core.info,
+    });
+    expect(clear).toHaveBeenCalledWith(42);
+});
+
 it('fails on an unknown mode', async () => {
     inputs.mode = 'other';
 
     await runAction();
 
     expect(core.error).toHaveBeenCalledWith(expect.stringContaining('Error: Unknown mode other'));
-    expect(core.setFailed).toHaveBeenCalledWith('Unknown mode other, expected depart, decouple or recall');
+    expect(core.setFailed).toHaveBeenCalledWith('Unknown mode other, expected depart, decouple, recall or clear');
 });

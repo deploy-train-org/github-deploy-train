@@ -1,0 +1,37 @@
+name: Clear Deploy Train Labels
+
+on:
+  pull_request_target:
+    types:
+      - closed
+    branches:
+      - main
+      - qa
+
+jobs:
+  clear-deploy-train-labels:
+    name: Clear Deploy Train Labels
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Clear Deploy Train Labels
+        uses: ./.github/actions/deploy-train
+        with:
+          mode: clear
+          token: ${{ github.token }}
+          pull-request-number: ${{ github.event.pull_request.number }}
