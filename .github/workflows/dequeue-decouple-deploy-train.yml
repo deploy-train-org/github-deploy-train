@@ -15,11 +15,9 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: ./.github/workflows/decouple-deploy-train.yml
+    uses: ./.github/workflows/main-decouple-deploy-train.yml
     with:
       failed-train-branch: ${{ github.head_ref }}
-      base-branch: main
-      pull-request-title: Decoupled Deploy Train To Main
     secrets:
       token: ${{ secrets.DEPLOY_TRAIN_TOKEN }}
 
@@ -29,10 +27,8 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-    uses: ./.github/workflows/decouple-deploy-train.yml
+    uses: ./.github/workflows/qa-decouple-deploy-train.yml
     with:
       failed-train-branch: ${{ github.head_ref }}
-      base-branch: qa
-      pull-request-title: Decoupled Deploy Train To QA
     secrets:
       token: ${{ secrets.DEPLOY_TRAIN_TOKEN }}
