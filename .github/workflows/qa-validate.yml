@@ -1,0 +1,31 @@
+name: QA Validate Workflow
+
+on:
+  pull_request:
+    branches:
+      - qa
+  merge_group:
+    branches:
+      - qa
+
+concurrency:
+  group: qa-validate-${{ github.event.merge_group.head_sha || github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/validate.yml
+
+  decouple-deploy-train:
+    needs: validate
+    if: failure() && startsWith(github.head_ref, 'deploy-train-to-')
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/qa-decouple-deploy-train.yml
+    with:
+      failed-train-branch: ${{ github.head_ref }}
+    secrets:
+      token: ${{ secrets.DEPLOY_TRAIN_TOKEN }}
