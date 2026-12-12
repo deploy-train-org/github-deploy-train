@@ -30,7 +30,7 @@ const options = {
     baseBranch: 'main',
     failedTrainBranch: 'deploy-train-to-main/prs-1-2-3-4-5',
     pullRequestTitle: 'Train title',
-    factor: 2,
+    decoupleFactor: 2,
 };
 
 let log;
@@ -41,7 +41,7 @@ beforeEach(() => {
     github.openPullRequest.mockResolvedValue(pullRequest(99));
 });
 
-it('splits the PRs found in the merge commits into the factor number of trains', async () => {
+it('splits the PRs found in the merge commits into the decouple factor number of trains', async () => {
     github.listMergedPullRequests.mockResolvedValue([1, 2, 3, 4, 5].map(pullRequest));
     const decoupleDeployTrain = new DecoupleDeployTrain({ ...options, log });
 
@@ -64,7 +64,7 @@ it('splits the PRs found in the merge commits into the factor number of trains',
 
 it('never makes more groups than PRs', async () => {
     github.listMergedPullRequests.mockResolvedValue([1, 2].map(pullRequest));
-    const decoupleDeployTrain = new DecoupleDeployTrain({ ...options, factor: 5, log });
+    const decoupleDeployTrain = new DecoupleDeployTrain({ ...options, decoupleFactor: 5, log });
 
     await decoupleDeployTrain.decouple();
 
@@ -86,9 +86,9 @@ it.each([
     ['baseBranch', '', 'Base branch cannot be blank'],
     ['failedTrainBranch', '', 'Failed train branch cannot be blank'],
     ['pullRequestTitle', '', 'Pull request title cannot be blank'],
-    ['factor', 1, 'Factor must be an integer of at least 2'],
-    ['factor', 2.5, 'Factor must be an integer of at least 2'],
-    ['factor', NaN, 'Factor must be an integer of at least 2'],
+    ['decoupleFactor', 1, 'Decouple factor must be an integer of at least 2'],
+    ['decoupleFactor', 2.5, 'Decouple factor must be an integer of at least 2'],
+    ['decoupleFactor', NaN, 'Decouple factor must be an integer of at least 2'],
 ])('rejects %s %p', (name, value, message) => {
     expect(() => new DecoupleDeployTrain({ ...options, log, [name]: value })).toThrow(message);
 });

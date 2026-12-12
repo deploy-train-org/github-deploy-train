@@ -31,7 +31,7 @@ const inputs = {
     'max-pull-requests': '5',
     'max-wait-minutes': '2',
     'failed-train-branch': 'failed',
-    factor: '3',
+    'decouple-factor': '3',
 };
 
 let importCount = 0;
@@ -108,7 +108,7 @@ it('decouples a failed train', async () => {
         baseBranch: 'main',
         failedTrainBranch: 'failed',
         pullRequestTitle: 'Train',
-        factor: 3,
+        decoupleFactor: 3,
         log: core.info,
     });
     expect(decouple).toHaveBeenCalledTimes(1);
