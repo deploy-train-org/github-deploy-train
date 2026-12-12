@@ -1,0 +1,33 @@
+name: Main Validate Workflow
+
+on:
+  pull_request:
+    branches:
+      - main
+  merge_group:
+    branches:
+      - main
+
+concurrency:
+  group: main-validate-${{ github.event.merge_group.head_sha || github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  main-validate:
+    name: Main Validate
+    permissions:
+      contents: read
+    uses: ./.github/workflows/validate.yml
+
+  main-decouple-deploy-train:
+    name: Main Decouple Deploy Train
+    needs: main-validate
+    if: failure() && startsWith(github.head_ref, 'deploy-train-to-')
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/main-decouple-deploy-train.yml
+    with:
+      failed-train-branch: ${{ github.head_ref }}
+    secrets:
+      token: ${{ secrets.DEPLOY_TRAIN_TOKEN }}
