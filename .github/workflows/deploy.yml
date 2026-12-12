@@ -8,7 +8,7 @@ on:
   merge_group:
 
 concurrency:
-  group: deploy-${{ github.event.pull_request.number }}
+  group: deploy-${{ github.event.merge_group.head_sha || github.event.pull_request.number }}
   cancel-in-progress: false
 
 jobs:
