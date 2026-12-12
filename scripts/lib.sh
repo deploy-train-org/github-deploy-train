@@ -281,6 +281,76 @@ trainBranchListing()
     trainBranchListingInState "" "$@"
 }
 
+# Prints the branch of the newest train that lists the first PR and exactly one of the others, and fails when there is none.
+trainBranchListingWithOne()
+{
+    local required="$1"
+    local candidate
+
+    shift
+
+    for candidate in "$@"
+    do
+        if trainBranchListing "$required" "$candidate"
+        then
+            return 0
+        fi
+    done
+
+    return 1
+}
+
+# Prints the first given PR that is merged, and fails when none is.
+firstMerged()
+{
+    local number
+
+    for number in "$@"
+    do
+        if [[ "$(pullRequestState "$number")" == "MERGED" ]]
+        then
+            echo "$number"
+            return 0
+        fi
+    done
+
+    return 1
+}
+
+# Prints the first given PR that is not merged, and fails when all are.
+firstNotMerged()
+{
+    local number
+
+    for number in "$@"
+    do
+        if [[ "$(pullRequestState "$number")" != "MERGED" ]]
+        then
+            echo "$number"
+            return 0
+        fi
+    done
+
+    return 1
+}
+
+# Prints how many of the given PRs are merged.
+mergedCount()
+{
+    local count=0
+    local number
+
+    for number in "$@"
+    do
+        if [[ "$(pullRequestState "$number")" == "MERGED" ]]
+        then
+            count=$(( count + 1 ))
+        fi
+    done
+
+    echo "$count"
+}
+
 # Prints how many trains list at least one of the given PR numbers.
 countTrainsListingAny()
 {
