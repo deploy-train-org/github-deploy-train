@@ -33,9 +33,9 @@ do
     labelPullRequest "$number"
 done
 
-failedTrainBranch=$(trainBranchName "${numbers[@]}")
+expect "a train lists the four PRs" 300 trainBranchListing "${numbers[@]}"
 
-expect "train branch $failedTrainBranch exists" 300 remoteBranchExists "$failedTrainBranch"
+failedTrainBranch=$(trainBranchListing "${numbers[@]}")
 
 isBranchGone()
 {

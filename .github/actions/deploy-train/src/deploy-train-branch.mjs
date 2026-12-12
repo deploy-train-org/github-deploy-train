@@ -4,49 +4,41 @@
 export default class DeployTrainBranch {
     /**
      * Base branch of the train.
+     *
      * @type {string}
      */
     #baseBranch;
-    
-    /**
-     * Sorted numbers of the PRs on the train.
-     * @type {number[]}
-     */
-    #pullRequestNumbers;
 
     /**
-     * Validates the base branch and the pull request numbers.
+     * Moment the branch was named, which makes the name unique among the trains of a base branch.
      *
-     * @param {object} fields
-     * @param {string} fields.baseBranch Base branch of the train.
-     * @param {number[]} fields.pullRequestNumbers Numbers of the PRs on the train.
-     * @throws {TypeError} When the base branch is blank or the numbers are empty or not positive integers.
+     * @type {Date}
      */
-    constructor({
-        baseBranch,
-        pullRequestNumbers,
-    }) {
+    #createdAt;
+
+    /**
+     * Validates the base branch and takes the current time.
+     *
+     * @param {string} baseBranch Base branch of the train.
+     * @throws {TypeError} When the base branch is blank.
+     */
+    constructor(baseBranch) {
         if (!baseBranch) {
             throw new TypeError('Base branch cannot be blank');
         }
 
-        if (!Array.isArray(pullRequestNumbers) || pullRequestNumbers.length === 0) {
-            throw new TypeError('Pull request numbers cannot be empty');
-        }
-
-        if (!pullRequestNumbers.every(number => Number.isInteger(number) && number > 0)) {
-            throw new TypeError('Pull request numbers must be positive integers');
-        }
-
         this.#baseBranch = baseBranch;
-        this.#pullRequestNumbers = [...pullRequestNumbers].sort((first, second) => first - second);
+        this.#createdAt = new Date();
     }
 
     /**
-     * Returns the branch name.
+     * Returns the branch name, as the base branch followed by the creation time.
+     *
      * @returns {string}
      */
     getName() {
-        return `deploy-train-to-${this.#baseBranch}/prs-${this.#pullRequestNumbers.join('-')}`;
+        const timestamp = this.#createdAt.toISOString().replace(/[:.]/g, '-');
+
+        return `deploy-train-to-${this.#baseBranch}/${timestamp}`;
     }
 }

@@ -18,6 +18,7 @@ function pullRequest(number) {
 
 const github = {
     createMergedBranch: jest.fn(),
+    deleteBranch: jest.fn(),
     enableAutoMergePullRequest: jest.fn(),
     openPullRequest: jest.fn(),
 };
@@ -30,9 +31,20 @@ const options = {
 
 let log;
 
+const trainBranch = 'deploy-train-to-main/2026-12-12T20-30-15-123Z';
+
+afterEach(() => {
+    jest.useRealTimers();
+});
+
 beforeEach(() => {
+    jest.useFakeTimers({ now: new Date('2026-12-12T20:30:15.123Z') });
     jest.resetAllMocks();
     log = jest.fn();
+    github.createMergedBranch.mockImplementation(async ({ pullRequests }) => ({
+        mergedPullRequests: pullRequests,
+        conflictingPullRequests: [],
+    }));
 });
 
 it('enables auto merge directly for a single PR', async () => {
@@ -55,22 +67,22 @@ it('creates the train branch and PR for several PRs', async () => {
     const result = await boardDeployTrain.board(pullRequests);
 
     expect(result).toEqual({
-        branch: 'deploy-train-to-main/prs-1-2-3',
+        branch: trainBranch,
         pullRequestUrl: 'https://example.com/99',
     });
     expect(github.createMergedBranch).toHaveBeenCalledWith({
         baseBranch: 'main',
-        branch: 'deploy-train-to-main/prs-1-2-3',
+        branch: trainBranch,
         pullRequests,
     });
     expect(github.openPullRequest).toHaveBeenCalledWith({
-        head: 'deploy-train-to-main/prs-1-2-3',
+        head: trainBranch,
         baseBranch: 'main',
         pullRequestTitle: 'Train',
         pullRequestBody: '- #1 Title 1\n- #2 Title 2\n- #3 Title 3',
     });
     expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith('node-99');
-    expect(log).toHaveBeenCalledWith('Branch deploy-train-to-main/prs-1-2-3 created with 3 PRs');
+    expect(log).toHaveBeenCalledWith(`Branch ${trainBranch} created with 3 PRs`);
     expect(log).toHaveBeenCalledWith('PR opened: https://example.com/99');
 });
 
@@ -79,4 +91,103 @@ it.each([
     ['pullRequestTitle', 'Pull request title cannot be blank'],
 ])('rejects a blank %s', (name, message) => {
     expect(() => new BoardDeployTrain({ ...options, log, [name]: '' })).toThrow(message);
+});
+
+describe('merge conflicts', () => {
+    it('skips the PR that conflicts and boards the others on the same train', async () => {
+        const pullRequests = [pullRequest(1), pullRequest(2), pullRequest(3)];
+        github.createMergedBranch.mockResolvedValue({
+            mergedPullRequests: [pullRequests[0], pullRequests[2]],
+            conflictingPullRequests: [pullRequests[1]],
+        });
+        github.openPullRequest.mockResolvedValue(pullRequest(99));
+
+        const boardDeployTrain = new BoardDeployTrain({ ...options, log });
+
+        const result = await boardDeployTrain.board(pullRequests);
+
+        expect(result).toEqual({
+            branch: trainBranch,
+            pullRequestUrl: 'https://example.com/99',
+        });
+        expect(github.createMergedBranch).toHaveBeenCalledTimes(1);
+        expect(github.deleteBranch).not.toHaveBeenCalled();
+        expect(github.openPullRequest).toHaveBeenCalledWith(expect.objectContaining({
+            pullRequestBody: '- #1 Title 1\n- #3 Title 3',
+        }));
+        expect(log).toHaveBeenCalledWith('Merge conflict on #2, skipping it');
+        expect(log).toHaveBeenCalledWith(`Branch ${trainBranch} created with 2 PRs`);
+    });
+
+    it('skips every PR that conflicts in a single pass', async () => {
+        const pullRequests = [1, 2, 3, 4].map(pullRequest);
+        github.createMergedBranch.mockResolvedValue({
+            mergedPullRequests: [pullRequests[0], pullRequests[2]],
+            conflictingPullRequests: [pullRequests[1], pullRequests[3]],
+        });
+        github.openPullRequest.mockResolvedValue(pullRequest(99));
+
+        const boardDeployTrain = new BoardDeployTrain({ ...options, log });
+
+        await boardDeployTrain.board(pullRequests);
+
+        expect(github.createMergedBranch).toHaveBeenCalledTimes(1);
+        expect(log).toHaveBeenCalledWith('Merge conflict on #2, skipping it');
+        expect(log).toHaveBeenCalledWith('Merge conflict on #4, skipping it');
+        expect(github.openPullRequest).toHaveBeenCalledWith(expect.objectContaining({
+            pullRequestBody: '- #1 Title 1\n- #3 Title 3',
+        }));
+    });
+
+    it('deletes the branch and boards the only PR left directly', async () => {
+        const pullRequests = [pullRequest(1), pullRequest(2)];
+        github.createMergedBranch.mockResolvedValue({
+            mergedPullRequests: [pullRequests[0]],
+            conflictingPullRequests: [pullRequests[1]],
+        });
+
+        const boardDeployTrain = new BoardDeployTrain({ ...options, log });
+
+        const result = await boardDeployTrain.board(pullRequests);
+
+        expect(result).toEqual({ pullRequestUrl: 'https://example.com/1' });
+        expect(github.deleteBranch).toHaveBeenCalledWith(trainBranch);
+        expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith('node-1');
+        expect(github.openPullRequest).not.toHaveBeenCalled();
+    });
+
+    it('deletes the branch and boards nothing when every PR conflicts', async () => {
+        const pullRequests = [pullRequest(1), pullRequest(2)];
+        github.createMergedBranch.mockResolvedValue({
+            mergedPullRequests: [],
+            conflictingPullRequests: pullRequests,
+        });
+
+        const boardDeployTrain = new BoardDeployTrain({ ...options, log });
+
+        const result = await boardDeployTrain.board(pullRequests);
+
+        expect(result).toEqual({});
+        expect(github.deleteBranch).toHaveBeenCalledWith(trainBranch);
+        expect(log).toHaveBeenCalledWith('No PR left to board');
+    });
+
+    it('boards nothing when there is no PR', async () => {
+        const boardDeployTrain = new BoardDeployTrain({ ...options, log });
+
+        const result = await boardDeployTrain.board([]);
+
+        expect(result).toEqual({});
+        expect(log).toHaveBeenCalledWith('No PR left to board');
+        expect(github.createMergedBranch).not.toHaveBeenCalled();
+    });
+
+    it('rethrows an error of the merge', async () => {
+        const error = new Error('boom');
+        github.createMergedBranch.mockRejectedValue(error);
+
+        const boardDeployTrain = new BoardDeployTrain({ ...options, log });
+
+        await expect(boardDeployTrain.board([pullRequest(1), pullRequest(2)])).rejects.toBe(error);
+    });
 });

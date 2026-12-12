@@ -38,7 +38,7 @@ export default class GitHub {
     }
 
     /**
-     * Lists mergeable PRs with the label, up to the maximum.
+     * Lists mergeable PRs with the label that do not have auto merge yet, up to the maximum.
      *
      * @param {object} options
      * @param {string} options.label Label that marks a PR as ready.
@@ -68,19 +68,20 @@ export default class GitHub {
 
         return pullRequests
             .filter(pullRequest => pullRequest.getMergeable())
+            .filter(pullRequest => !pullRequest.getHasAutoMerge())
             .slice(0, maxPullRequests);
     }
 
     /**
-     * Creates a branch from the base branch and merges every PR into it.
-     * Deletes the branch when a merge fails.
+     * Creates a branch from the base branch and merges every PR into it that does not conflict.
+     * Deletes the branch only when a merge fails for any other reason.
      *
      * @param {object} options
      * @param {string} options.baseBranch Branch the new branch starts from.
      * @param {string} options.branch Name of the new branch.
      * @param {PullRequest[]} options.pullRequests PRs to merge.
-     * @returns {Promise<void>}
-     * @throws {Error} The merge error, after the branch is deleted.
+     * @returns {Promise<{ mergedPullRequests: PullRequest[], conflictingPullRequests: PullRequest[] }>} The PRs that merged and the PRs that conflict.
+     * The branch is kept when PRs conflict, since a conflict leaves it untouched.
      */
     async createMergedBranch({
         baseBranch,
@@ -98,16 +99,14 @@ export default class GitHub {
             sha: baseRef.object.sha,
         });
 
-        try {
-            await this.#mergePullRequests({
-                branch,
-                pullRequests,
-            });
-        } catch (error) {
+        return this.#mergePullRequests({
+            branch,
+            pullRequests,
+        }).catch(async error => {
             await this.deleteBranch(branch);
 
             throw error;
-        }
+        });
     }
 
     /**
@@ -376,18 +375,33 @@ export default class GitHub {
      * @param {object} options
      * @param {string} options.branch Branch receiving the merges.
      * @param {PullRequest[]} options.pullRequests PRs to merge.
-     * @returns {Promise<void>}
+     * @returns {Promise<{ mergedPullRequests: PullRequest[], conflictingPullRequests: PullRequest[] }>} The PRs that merged and the PRs that conflict.
+     * A conflict leaves the branch untouched, so the next PRs are still merged and each one only meets the PRs that merged before it.
      */
     async #mergePullRequests({
         branch,
         pullRequests,
     }) {
+        const mergedPullRequests = [];
+        const conflictingPullRequests = [];
+
         for (const pullRequest of pullRequests) {
-            await this.#mergePullRequest({
+            const { conflicts } = await this.#mergePullRequest({
                 branch,
                 pullRequest,
             });
+
+            if (conflicts) {
+                conflictingPullRequests.push(pullRequest);
+            } else {
+                mergedPullRequests.push(pullRequest);
+            }
         }
+
+        return {
+            mergedPullRequests,
+            conflictingPullRequests,
+        };
     }
 
     /**
@@ -396,19 +410,29 @@ export default class GitHub {
      * @param {object} options
      * @param {string} options.branch Branch receiving the merge.
      * @param {PullRequest} options.pullRequest PR to merge.
-     * @returns {Promise<void>}
+     * @returns {Promise<{ conflicts: boolean }>} Whether the PR conflicts with the branch.
      */
     async #mergePullRequest({
         branch,
         pullRequest,
     }) {
-        await this.#octokit.rest.repos.merge({
-            owner: this.#owner,
-            repo: this.#repo,
-            base: branch,
-            head: pullRequest.getSha(),
-            commit_message: `Merge #${pullRequest.getNumber()} ${pullRequest.getTitle()}`,
-        });
+        try {
+            await this.#octokit.rest.repos.merge({
+                owner: this.#owner,
+                repo: this.#repo,
+                base: branch,
+                head: pullRequest.getSha(),
+                commit_message: `Merge #${pullRequest.getNumber()} ${pullRequest.getTitle()}`,
+            });
+
+            return { conflicts: false };
+        } catch (error) {
+            if (error.status === 409) {
+                return { conflicts: true };
+            }
+
+            throw error;
+        }
     }
 
     /**

@@ -14,6 +14,6 @@ waitUntilMergeable "$number"
 labelPullRequest "$number"
 
 expect "PR #$number has auto merge enabled" 300 hasAutoMerge "$number"
-expectNot "no train branch was created for PR #$number" remoteBranchExists "$(trainBranchName "$number")"
+expectNot "no train lists PR #$number" trainBranchListing "$number"
 
 finish

@@ -9,6 +9,7 @@ remote="origin"
 baseBranch="main"
 label="Ready To Deploy Train"
 departWorkflow="main-depart-deploy-train.yml"
+trainPrefix="deploy-train-to-$baseBranch/"
 pollSeconds=10
 failureCount=0
 repoRoot=$(git rev-parse --show-toplevel)
@@ -92,14 +93,35 @@ labelPullRequest()
     gh pr edit "$1" --add-label "$label" > /dev/null
 }
 
-# Prints the name of the train branch for the given PR numbers.
-trainBranchName()
+# Prints the branch of the newest train whose PR body lists every given PR number, and fails when there is none.
+trainBranchListing()
 {
-    local numbers
+    local branch
+    local body
+    local number
+    local listsAll
 
-    numbers=$(printf '%s\n' "$@" | sort -n | paste -sd- -)
+    while IFS=$'\t' read -r branch body
+    do
+        listsAll=true
 
-    echo "deploy-train-to-$baseBranch/prs-$numbers"
+        for number in "$@"
+        do
+            if [[ "$body" != *"#$number "* ]]
+            then
+                listsAll=false
+            fi
+        done
+
+        if [[ "$listsAll" == true ]]
+        then
+            echo "$branch"
+            return 0
+        fi
+    done < <(gh pr list --state all --limit 100 --json headRefName,body \
+        --jq ".[] | select(.headRefName | startswith(\"$trainPrefix\")) | [.headRefName, (.body | split(\"\\n\") | join(\" \"))] | @tsv")
+
+    return 1
 }
 
 # Succeeds when auto merge is enabled on the PR, or when it already merged the PR and the request is gone.
@@ -256,10 +278,11 @@ waitUntilMergeable()
     done
 }
 
-# Prints a timestamp a little before now, to compare with the creation time of workflow runs.
+# Prints a timestamp a few seconds before now, to compare with the creation time of workflow runs.
+# The margin covers the clock difference with GitHub and is shorter than the gap to the runs of earlier events.
 sinceNow()
 {
-    date -u -v-60S +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '60 seconds ago' +%Y-%m-%dT%H:%M:%SZ
+    date -u -v-5S +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '5 seconds ago' +%Y-%m-%dT%H:%M:%SZ
 }
 
 finish()

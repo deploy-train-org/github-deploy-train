@@ -31,9 +31,10 @@ do
     labelPullRequest "$number"
 done
 
-trainBranch=$(trainBranchName "${numbers[@]}")
+expect "a train lists every PR" 300 trainBranchListing "${numbers[@]}"
 
-expect "train branch $trainBranch exists" 300 remoteBranchExists "$trainBranch"
+trainBranch=$(trainBranchListing "${numbers[@]}")
+
 expect "train PR has auto merge enabled" 120 hasAutoMerge "$(gh pr list --head "$trainBranch" --state all --json number --jq '.[0].number')"
 
 for number in "${numbers[@]}"
