@@ -113,7 +113,6 @@ async function recall() {
 async function clear() {
     const clearDeployTrainLabels = new ClearDeployTrainLabels({
         github: new GitHub(getRequiredInput('token')),
-        label: getRequiredInput('label'),
         log: core.info,
     });
 

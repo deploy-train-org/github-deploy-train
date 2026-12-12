@@ -147,7 +147,6 @@ it('clears the deploy train labels of a PR', async () => {
 
     expect(ClearDeployTrainLabels).toHaveBeenCalledWith({
         github: expect.any(GitHub),
-        label: 'Ready',
         log: core.info,
     });
     expect(clear).toHaveBeenCalledWith(42);

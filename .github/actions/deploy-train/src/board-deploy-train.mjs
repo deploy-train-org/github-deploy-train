@@ -5,6 +5,13 @@ import DeployTrainBranch from './deploy-train-branch.mjs';
  */
 export default class BoardDeployTrain {
     /**
+     * Label of the PRs that are ready to board a train.
+     *
+     * @type {string}
+     */
+    static readyLabel = 'Ready To Deploy Train';
+
+    /**
      * Label of the PRs that are on a train, so that depart does not board them again.
      *
      * @type {string}

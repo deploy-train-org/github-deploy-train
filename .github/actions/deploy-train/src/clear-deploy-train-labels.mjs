@@ -12,13 +12,6 @@ export default class ClearDeployTrainLabels {
     #github;
 
     /**
-     * Label that marks a PR as ready.
-     *
-     * @type {string}
-     */
-    #label;
-
-    /**
      * Logs a message.
      *
      * @type {(message: string) => void}
@@ -26,36 +19,28 @@ export default class ClearDeployTrainLabels {
     #log;
 
     /**
-     * Validates the options and stores them.
+     * Stores the options.
      *
      * @param {object} options
      * @param {GitHub} options.github GitHub API client.
-     * @param {string} options.label Label that marks a PR as ready.
      * @param {(message: string) => void} options.log Logs a message.
-     * @throws {TypeError} When the label is blank.
      */
     constructor({
         github,
-        label,
         log,
     }) {
-        if (!label) {
-            throw new TypeError('Label cannot be blank');
-        }
-
         this.#github = github;
-        this.#label = label;
         this.#log = log;
     }
 
     /**
-     * Removes the ready label and the boarded label from a PR.
+     * Removes every deploy train label from a PR.
      *
      * @param {number} pullRequestNumber Pull request number.
      * @returns {Promise<void>}
      */
     async clear(pullRequestNumber) {
-        for (const label of [this.#label, BoardDeployTrain.boardedLabel]) {
+        for (const label of [BoardDeployTrain.readyLabel, BoardDeployTrain.boardedLabel]) {
             await this.#github.removeLabelFromPullRequest({
                 number: pullRequestNumber,
                 label,

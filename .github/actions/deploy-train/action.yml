@@ -12,7 +12,7 @@ inputs:
     description: Base branch of the PRs, the branch the trains merge into
     required: true
   label:
-    description: Label that marks a PR as ready for the deploy train, used by depart and clear
+    description: Label that marks a PR as ready for the deploy train, used by depart
     required: false
     default: Ready To Deploy Train
   pull-request-title:
