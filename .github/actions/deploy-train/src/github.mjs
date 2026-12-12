@@ -76,6 +76,24 @@ export default class GitHub {
     }
 
     /**
+     * Lists the open PRs of a base branch.
+     *
+     * @param {string} baseBranch Base branch of the PRs.
+     * @returns {Promise<PullRequest[]>}
+     */
+    async listOpenPullRequests(baseBranch) {
+        const { data } = await this.#octokit.rest.pulls.list({
+            owner: this.#owner,
+            repo: this.#repo,
+            state: 'open',
+            base: baseBranch,
+            per_page: 100,
+        });
+
+        return this.findPullRequestsByNumbers(data.map(item => item.number));
+    }
+
+    /**
      * Creates a branch from the base branch and merges every PR into it that does not conflict.
      * Deletes the branch only when a merge fails for any other reason.
      *

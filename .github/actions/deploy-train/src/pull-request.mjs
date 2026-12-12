@@ -174,6 +174,24 @@ export default class PullRequest {
     }
 
     /**
+     * Tells whether GitHub already computed whether the PR can be merged.
+     *
+     * @returns {boolean}
+     */
+    isMergeabilityKnown() {
+        return this.#mergeable !== null;
+    }
+
+    /**
+     * Tells whether the PR conflicts with its base branch.
+     *
+     * @returns {boolean}
+     */
+    hasConflict() {
+        return this.#mergeable === false;
+    }
+
+    /**
      * Tells whether the PR can board a train, which needs it to be mergeable and to have no auto merge yet.
      *
      * @returns {boolean}

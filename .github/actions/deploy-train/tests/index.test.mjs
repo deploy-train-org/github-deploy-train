@@ -13,6 +13,8 @@ const depart = jest.fn();
 const DepartDeployTrain = jest.fn();
 const decouple = jest.fn();
 const DecoupleDeployTrain = jest.fn();
+const recall = jest.fn();
+const RecallDeployTrain = jest.fn();
 const GitHub = jest.fn(function (options) {
     this.options = options;
 });
@@ -21,6 +23,7 @@ jest.unstable_mockModule('@actions/core', () => core);
 jest.unstable_mockModule('../src/github.mjs', () => ({ default: GitHub }));
 jest.unstable_mockModule('../src/depart-deploy-train.mjs', () => ({ default: DepartDeployTrain }));
 jest.unstable_mockModule('../src/decouple-deploy-train.mjs', () => ({ default: DecoupleDeployTrain }));
+jest.unstable_mockModule('../src/recall-deploy-train.mjs', () => ({ default: RecallDeployTrain }));
 
 const inputs = {
     mode: 'depart',
@@ -45,6 +48,9 @@ function runAction() {
 beforeEach(() => {
     jest.resetAllMocks();
     core.getInput.mockImplementation(name => inputs[name]);
+    RecallDeployTrain.mockImplementation(function () {
+        this.recall = recall;
+    });
     DecoupleDeployTrain.mockImplementation(function () {
         this.decouple = decouple;
     });
@@ -114,11 +120,24 @@ it('decouples a failed train', async () => {
     expect(decouple).toHaveBeenCalledTimes(1);
 });
 
+it('recalls the trains that conflict', async () => {
+    inputs.mode = 'recall';
+
+    await runAction();
+
+    expect(RecallDeployTrain).toHaveBeenCalledWith({
+        github: expect.any(GitHub),
+        baseBranch: 'main',
+        log: core.info,
+    });
+    expect(recall).toHaveBeenCalledTimes(1);
+});
+
 it('fails on an unknown mode', async () => {
     inputs.mode = 'other';
 
     await runAction();
 
     expect(core.error).toHaveBeenCalledWith(expect.stringContaining('Error: Unknown mode other'));
-    expect(core.setFailed).toHaveBeenCalledWith('Unknown mode other, expected depart or decouple');
+    expect(core.setFailed).toHaveBeenCalledWith('Unknown mode other, expected depart, decouple or recall');
 });
