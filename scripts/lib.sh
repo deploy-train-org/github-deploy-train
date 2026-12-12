@@ -237,6 +237,12 @@ listTrains()
         --jq ".[] | select(.headRefName | startswith(\"$trainPrefix\")) | [.number, .state, .headRefName, (.body | split(\"\\n\") | join(\" \"))] | @tsv"
 }
 
+# Succeeds when the body of a train PR lists the PR number, which follows a dash and ends at a space or at the end.
+bodyListsOne()
+{
+    [[ "$1" =~ -\ \#$2([^0-9]|$) ]]
+}
+
 # Succeeds when the body of a train PR lists every given PR number.
 bodyListsAll()
 {
@@ -247,7 +253,7 @@ bodyListsAll()
 
     for number in "$@"
     do
-        if [[ "$body" != *"- #$number "* ]]
+        if ! bodyListsOne "$body" "$number"
         then
             return 1
         fi
@@ -264,7 +270,7 @@ bodyListsAny()
 
     for number in "$@"
     do
-        if [[ "$body" == *"- #$number "* ]]
+        if bodyListsOne "$body" "$number"
         then
             return 0
         fi
@@ -276,7 +282,7 @@ bodyListsAny()
 # Prints how many PRs the body of a train PR lists.
 bodySize()
 {
-    awk '{ print gsub(/- #[0-9]+ /, "&") }' <<< "$1"
+    awk '{ print gsub(/- #[0-9]+/, "&") }' <<< "$1"
 }
 
 # Prints the branch of the newest train in the given state whose PR body lists every given PR number, and fails when there is none.
