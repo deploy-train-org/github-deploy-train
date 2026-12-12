@@ -1,5 +1,5 @@
 /**
- * A commit and the SHAs of its parents.
+ * A commit linked to its parents.
  */
 export default class Commit {
     /**
@@ -10,34 +10,35 @@ export default class Commit {
     #sha;
 
     /**
-     * SHAs of the parents, the first parent first.
+     * The parents, the first parent first.
+     * The first parent is the commit that received the merge and the others are the commits that were merged in.
      *
-     * @type {string[]}
+     * @type {Commit[]}
      */
-    #parentShas;
+    #parents;
 
     /**
      * Validates the fields and stores them.
      *
      * @param {object} fields
      * @param {string} fields.sha Commit SHA.
-     * @param {string[]} fields.parentShas SHAs of the parents, the first parent first.
-     * @throws {TypeError} When the SHA is blank or the parent SHAs are not an array.
+     * @param {Commit[]} [fields.parents] The parents, the first parent first.
+     * @throws {TypeError} When the SHA is blank or the parents are not commits.
      */
     constructor({
         sha,
-        parentShas,
+        parents = [],
     }) {
         if (!sha) {
             throw new TypeError('SHA cannot be blank');
         }
 
-        if (!Array.isArray(parentShas)) {
-            throw new TypeError('Parent SHAs must be an array');
+        if (!Array.isArray(parents) || !parents.every(parent => parent instanceof Commit)) {
+            throw new TypeError('Parents must be commits');
         }
 
         this.#sha = sha;
-        this.#parentShas = [...parentShas];
+        this.#parents = [...parents];
     }
 
     /**
@@ -50,38 +51,27 @@ export default class Commit {
     }
 
     /**
-     * Returns the SHAs of every parent.
+     * Lists the SHAs merged in along the first parents that end at this commit.
+     * Every parent after the first counts, so an octopus merge yields several.
+     * The line ends at a commit without parents, which is the target branch.
      *
-     * @returns {string[]}
+     * @returns {string[]} Merged SHAs, oldest merge first.
+     * @throws {Error} When a commit on the line is not a merge commit.
      */
-    getParentShas() {
-        return [...this.#parentShas];
-    }
+    listMergedShas() {
+        const [firstParent, ...mergedParents] = this.#parents;
 
-    /**
-     * Returns the SHA of the first parent, the branch that received the merge.
-     *
-     * @returns {string | undefined} Undefined when the commit has no parents.
-     */
-    getFirstParentSha() {
-        return this.#parentShas[0];
-    }
+        if (!firstParent) {
+            return [];
+        }
 
-    /**
-     * Returns the SHAs of the parents after the first, the commits that were merged in.
-     *
-     * @returns {string[]}
-     */
-    getMergedParentShas() {
-        return this.#parentShas.slice(1);
-    }
+        if (mergedParents.length === 0) {
+            throw new Error(`Commit ${this.#sha} is not a merge commit`);
+        }
 
-    /**
-     * Tells whether the commit merged in at least one other commit.
-     *
-     * @returns {boolean}
-     */
-    isMerge() {
-        return this.#parentShas.length > 1;
+        return [
+            ...firstParent.listMergedShas(),
+            ...mergedParents.map(mergedParent => mergedParent.getSha()),
+        ];
     }
 }

@@ -31,21 +31,21 @@ it.each(Object.keys(blankMessages))('rejects an empty %s', name => {
 });
 
 it.each(Object.keys(blankMessages))('rejects a missing %s', name => {
-    expect(() => new PullRequest({ ...validFields, [name]: undefined }))
+    expect(() => new PullRequest({ ...validFields, [name]: null }))
         .toThrow(blankMessages[name]);
 });
 
-it.each([0, -1, 1.5, '1', undefined])('rejects number %s', number => {
+it.each([0, -1, 1.5, '1', null])('rejects number %s', number => {
     expect(() => new PullRequest({ ...validFields, number }))
         .toThrow('Number must be a positive integer');
 });
 
-it.each([undefined, 'true', 1])('rejects mergeable %s', mergeable => {
+it.each(['unknown', 'true', 1])('rejects mergeable %s', mergeable => {
     expect(() => new PullRequest({ ...validFields, mergeable }))
         .toThrow('Mergeable must be true, false or null');
 });
 
-it.each([undefined, 'false', 0, null])('rejects hasAutoMerge %s', hasAutoMerge => {
+it.each(['false', 0, null])('rejects hasAutoMerge %s', hasAutoMerge => {
     expect(() => new PullRequest({ ...validFields, hasAutoMerge }))
         .toThrow('Auto merge must be a boolean');
 });

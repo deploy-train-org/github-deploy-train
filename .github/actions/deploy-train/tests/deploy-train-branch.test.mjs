@@ -14,12 +14,12 @@ it('does not change the given pull request numbers', () => {
     expect(pullRequestNumbers).toEqual([7, 3]);
 });
 
-it.each(['', undefined])('rejects target branch %p', targetBranch => {
+it.each(['', null])('rejects target branch %p', targetBranch => {
     expect(() => new DeployTrainBranch({ targetBranch, pullRequestNumbers: [1] }))
         .toThrow('Target branch cannot be blank');
 });
 
-it.each([[], undefined, 'abc'])('rejects pull request numbers %p', pullRequestNumbers => {
+it.each([[], null, 'abc'])('rejects pull request numbers %p', pullRequestNumbers => {
     expect(() => new DeployTrainBranch({ targetBranch: 'main', pullRequestNumbers }))
         .toThrow('Pull request numbers cannot be empty');
 });

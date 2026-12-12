@@ -48,8 +48,8 @@ it('splits the PRs found in the merge commits into the factor number of trains',
     await decoupleDeployTrain.decouple();
 
     expect(github.listMergedPullRequests).toHaveBeenCalledWith({
-        targetBranch: 'main',
-        branch: 'deploy-train-to-main/prs-1-2-3-4-5',
+        baseBranch: 'main',
+        headBranch: 'deploy-train-to-main/prs-1-2-3-4-5',
     });
     expect(github.closeTrain).toHaveBeenCalledWith({
         branch: 'deploy-train-to-main/prs-1-2-3-4-5',

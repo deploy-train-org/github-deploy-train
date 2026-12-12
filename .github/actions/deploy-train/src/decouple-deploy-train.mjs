@@ -84,8 +84,8 @@ export default class DecoupleDeployTrain {
      */
     async decouple() {
         const pullRequests = await this.#github.listMergedPullRequests({
-            targetBranch: this.#targetBranch,
-            branch: this.#failedTrainBranch,
+            baseBranch: this.#targetBranch,
+            headBranch: this.#failedTrainBranch,
         });
 
         if (pullRequests.length === 0) {
@@ -128,18 +128,12 @@ export default class DecoupleDeployTrain {
         const groupCount = Math.min(this.#factor, pullRequests.length);
         const minimumSize = Math.floor(pullRequests.length / groupCount);
         const largerGroupCount = pullRequests.length % groupCount;
-        const groups = [];
 
-        let start = 0;
-
-        for (let index = 0; index < groupCount; index++) {
+        return Array.from({ length: groupCount }, (_, index) => {
             const size = index < largerGroupCount ? minimumSize + 1 : minimumSize;
+            const start = index * minimumSize + Math.min(index, largerGroupCount);
 
-            groups.push(pullRequests.slice(start, start + size));
-
-            start += size;
-        }
-
-        return groups;
+            return pullRequests.slice(start, start + size);
+        });
     }
 }

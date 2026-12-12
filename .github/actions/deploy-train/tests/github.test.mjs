@@ -230,7 +230,7 @@ describe('listMergedPullRequests', () => {
             commit('merge-2', ['merge-1', 'head-2']),
         ]);
 
-        const result = await gitHub.listMergedPullRequests({ targetBranch: 'main', branch: 'train' });
+        const result = await gitHub.listMergedPullRequests({ baseBranch: 'main', headBranch: 'train' });
 
         expect(result.map(pullRequest => pullRequest.getNumber())).toEqual([1, 2]);
         expect(octokit.paginate).toHaveBeenCalledWith(
@@ -245,11 +245,76 @@ describe('listMergedPullRequests', () => {
         );
     });
 
+    async function listNumbers() {
+        const result = await gitHub.listMergedPullRequests({ baseBranch: 'main', headBranch: 'train' });
+
+        return result.map(pullRequest => pullRequest.getNumber());
+    }
+
+    it('does not depend on the order of the commits', async () => {
+        mockCommits([
+            commit('merge-2', ['merge-1', 'head-2']),
+            commit('head-1', ['base']),
+            commit('head-2', ['base']),
+            commit('merge-1', ['base', 'head-1']),
+        ]);
+
+        expect(await listNumbers()).toEqual([1, 2]);
+    });
+
+    it('skips the commits and the merges made inside the PRs', async () => {
+        mockCommits([
+            commit('head-1', ['inner', 'other']),
+            commit('inner', ['base']),
+            commit('other', ['base']),
+            commit('merge-1', ['base', 'head-1']),
+        ]);
+
+        expect(await listNumbers()).toEqual([1]);
+    });
+
+    it('reads every merged parent of an octopus merge in order', async () => {
+        mockCommits([
+            commit('head-1', ['base']),
+            commit('head-2', ['base']),
+            commit('head-3', ['base']),
+            commit('octopus', ['base', 'head-1', 'head-2', 'head-3']),
+            commit('head-4', ['base']),
+            commit('merge', ['octopus', 'head-4']),
+        ]);
+
+        expect(await listNumbers()).toEqual([1, 2, 3, 4]);
+    });
+
+    it('returns nothing for a root commit', async () => {
+        mockCommits([commit('root', [])]);
+
+        expect(await listNumbers()).toEqual([]);
+    });
+
+    it('fails when a commit on the train line has a single parent', async () => {
+        mockCommits([
+            commit('head-1', ['base']),
+            commit('plain', ['base']),
+            commit('merge-1', ['plain', 'head-1']),
+        ]);
+
+        await expect(listNumbers()).rejects.toThrow('Commit plain is not a merge commit');
+    });
+
+    it('returns nothing when the branch has no commits', async () => {
+        mockCommits([]);
+
+        const result = await gitHub.listMergedPullRequests({ baseBranch: 'main', headBranch: 'train' });
+
+        expect(result).toEqual([]);
+    });
+
     it('fails when no PR has the commit as head', async () => {
         octokit.rest.repos.listPullRequestsAssociatedWithCommit.mockResolvedValue({ data: [] });
         mockCommits([commit('merge-1', ['base', 'head-1'])]);
 
-        await expect(gitHub.listMergedPullRequests({ targetBranch: 'main', branch: 'train' }))
+        await expect(gitHub.listMergedPullRequests({ baseBranch: 'main', headBranch: 'train' }))
             .rejects.toThrow('No pull request has head-1 as head');
     });
 });

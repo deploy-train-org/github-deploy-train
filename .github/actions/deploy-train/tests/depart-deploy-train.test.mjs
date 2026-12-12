@@ -65,7 +65,6 @@ it('enables auto merge directly for a single PR', async () => {
 
     expect(result).toEqual({
         pullRequests,
-        branch: undefined,
         pullRequestUrl: 'https://example.com/1',
     });
     expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith('node-1');

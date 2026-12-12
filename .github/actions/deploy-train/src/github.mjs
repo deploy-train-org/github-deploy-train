@@ -1,7 +1,6 @@
 import * as github from '@actions/github';
 import Commit from './commit.mjs';
 import DeployTrainBranch from './deploy-train-branch.mjs';
-import DeployTrainCommits from './deploy-train-commits.mjs';
 import PullRequest from './pull-request.mjs';
 
 /**
@@ -339,63 +338,139 @@ export default class GitHub {
      * Each merge commit has the PR head commit as second parent.
      *
      * @param {object} options
-     * @param {string} options.targetBranch Target branch the train started from.
-     * @param {string} options.branch Train branch.
+     * @param {string} options.baseBranch Branch the train started from.
+     * @param {string} options.headBranch Train branch.
      * @returns {Promise<PullRequest[]>} PRs in merge order.
      */
     async listMergedPullRequests({
-        targetBranch,
-        branch,
+        baseBranch,
+        headBranch,
     }) {
-        const commits = await this.#listCommits({ targetBranch, branch });
+        const commitTree = await this.#findCommitTreeBetween({
+            baseBranch,
+            headBranch,
+        });
 
-        const deployTrainCommits = new DeployTrainCommits(commits);
-
-        const headShas = deployTrainCommits.getPullRequestHeadShas();
+        if (!commitTree) {
+            return [];
+        }
 
         const pullRequests = [];
 
-        for (const sha of headShas) {
+        for (const sha of commitTree.listMergedShas()) {
             const pullRequest = await this.#findPullRequestByHeadSha(sha);
-
-            pullRequests.push(await this.#findPullRequestByNumber(pullRequest.number));
+            
+            pullRequests.push(pullRequest);
         }
 
         return pullRequests;
     }
 
     /**
-     * Lists the commits a branch has beyond the target branch.
+     * Finds the commits between the base branch and the head branch, as a tree that starts at the newest commit.
      *
      * @param {object} options
-     * @param {string} options.targetBranch Target branch to compare against.
-     * @param {string} options.branch Branch with the extra commits.
-     * @returns {Promise<Commit[]>}
+     * @param {string} options.baseBranch Branch to compare against.
+     * @param {string} options.headBranch Branch with the extra commits.
+     * @returns {Promise<Commit | null>} Null when the head branch has no commits beyond the base branch.
      */
-    async #listCommits({
-        targetBranch,
-        branch,
+    async #findCommitTreeBetween({
+        baseBranch,
+        headBranch,
     }) {
-        return this.#octokit.paginate(
+        const plainCommits = await this.#octokit.paginate(
             this.#octokit.rest.repos.compareCommitsWithBasehead,
             {
                 owner: this.#owner,
                 repo: this.#repo,
-                basehead: `${targetBranch}...${branch}`,
+                basehead: `${baseBranch}...${headBranch}`,
                 per_page: 100,
             },
-            response => response.data.commits.map(commit => new Commit({
+            response => response.data.commits.map(commit => ({
                 sha: commit.sha,
                 parentShas: commit.parents.map(parent => parent.sha),
             })),
         );
+
+        return this.#buildCommitTree(plainCommits);
+    }
+
+    /**
+     * Builds the commit tree of the train and returns its newest commit.
+     * The line follows the first parents and ends where the first parent is not one of the plain commits, which is the target branch.
+     * Parents outside the line are commits without parents, so the commits inside the PRs are skipped.
+     *
+     * @param {{ sha: string, parentShas: string[] }[]} plainCommits Plain data of the commits, in any order.
+     * @returns {Commit | null} The newest commit, or null when there are no commits.
+     */
+    #buildCommitTree(plainCommits) {
+        const tipPlainCommit = this.#findTipPlainCommit(plainCommits);
+
+        if (!tipPlainCommit) {
+            return null;
+        }
+
+        return this.#buildCommit({
+            plainCommit: tipPlainCommit,
+            plainCommits,
+        });
+    }
+
+    /**
+     * Builds a commit with its parents.
+     * The first parent is built the same way when it is one of the plain commits, and the other parents are commits without parents.
+     *
+     * @param {object} options
+     * @param {{ sha: string, parentShas: string[] }} options.plainCommit Plain data of the commit.
+     * @param {{ sha: string, parentShas: string[] }[]} options.plainCommits Plain data of every commit.
+     * @returns {Commit}
+     */
+    #buildCommit({
+        plainCommit,
+        plainCommits,
+    }) {
+        const firstParentPlainCommit = plainCommits.find(candidate => candidate.sha === plainCommit.parentShas[0]);
+
+        const parents = plainCommit.parentShas.map((sha, index) => {
+            if (index === 0 && firstParentPlainCommit) {
+                return this.#buildCommit({
+                    plainCommit: firstParentPlainCommit,
+                    plainCommits,
+                });
+            }
+
+            return new Commit({ sha });
+        });
+
+        return new Commit({
+            sha: plainCommit.sha,
+            parents,
+        });
+    }
+
+    /**
+     * Finds the newest plain commit, the only one that is not a parent of another.
+     *
+     * @param {{ sha: string, parentShas: string[] }[]} plainCommits Plain data of the commits.
+     * @returns {{ sha: string, parentShas: string[] } | null} Null when there are no plain commits.
+     */
+    #findTipPlainCommit(plainCommits) {
+        const parentShas = new Set();
+
+        for (const plainCommit of plainCommits) {
+            for (const parentSha of plainCommit.parentShas) {
+                parentShas.add(parentSha);
+            }
+        }
+
+        return plainCommits.find(plainCommit => !parentShas.has(plainCommit.sha)) ?? null;
     }
 
     /**
      * Finds the PR whose head is the given commit.
      *
      * @param {string} sha Commit SHA.
-     * @returns {Promise<object>} Raw PR data.
+     * @returns {Promise<PullRequest>}
      * @throws {Error} When no PR has the commit as head.
      */
     async #findPullRequestByHeadSha(sha) {
@@ -405,13 +480,13 @@ export default class GitHub {
             commit_sha: sha,
         });
 
-        const pullRequest = data.find(item => item.head.sha === sha);
+        const associatedPullRequest = data.find(item => item.head.sha === sha);
 
-        if (!pullRequest) {
+        if (!associatedPullRequest) {
             throw new Error(`No pull request has ${sha} as head`);
         }
 
-        return pullRequest;
+        return this.#findPullRequestByNumber(associatedPullRequest.number);
     }
 
     /**
@@ -426,12 +501,7 @@ export default class GitHub {
         branch,
         comment,
     }) {
-        const { data: openPullRequests } = await this.#octokit.rest.pulls.list({
-            owner: this.#owner,
-            repo: this.#repo,
-            state: 'open',
-            head: `${this.#owner}:${branch}`,
-        });
+        const openPullRequests = await this.#listOpenPullRequestsByBranch(branch);
 
         if (openPullRequests.length === 0) {
             return null;
@@ -449,6 +519,23 @@ export default class GitHub {
         await this.#deleteBranch(branch);
 
         return openPullRequests[0].title;
+    }
+
+    /**
+     * Lists the open PRs whose head is the given branch.
+     *
+     * @param {string} branch Head branch name.
+     * @returns {Promise<object[]>} Raw PR data.
+     */
+    async #listOpenPullRequestsByBranch(branch) {
+        const { data } = await this.#octokit.rest.pulls.list({
+            owner: this.#owner,
+            repo: this.#repo,
+            state: 'open',
+            head: `${this.#owner}:${branch}`,
+        });
+
+        return data;
     }
 
     /**
