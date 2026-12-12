@@ -21,8 +21,6 @@ jobs:
       group: deploy-validate
       cancel-in-progress: false
       queue: max
-    defaults:
-      run:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
