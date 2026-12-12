@@ -20,7 +20,7 @@ function pullRequest(number, overrides = {}) {
 const github = {
     createMergedBranch: jest.fn(),
     searchPullRequests: jest.fn(),
-    findPullRequestsByNumbers: jest.fn(),
+    findPullRequestByNumber: jest.fn(),
     enableAutoMergePullRequest: jest.fn(),
     openPullRequest: jest.fn(),
     addLabelToPullRequest: jest.fn(),
@@ -136,9 +136,9 @@ it('keeps only the PRs that can board, up to the maximum', async () => {
 it('fetches a PR again while GitHub has not computed whether it can be merged', async () => {
     jest.useFakeTimers();
     github.searchPullRequests.mockResolvedValue([pullRequest(1), pullRequest(2, { mergeable: null })]);
-    github.findPullRequestsByNumbers
-        .mockResolvedValueOnce([pullRequest(2, { mergeable: null })])
-        .mockResolvedValueOnce([pullRequest(2)]);
+    github.findPullRequestByNumber
+        .mockResolvedValueOnce(pullRequest(2, { mergeable: null }))
+        .mockResolvedValueOnce(pullRequest(2));
     github.openPullRequest.mockResolvedValue(pullRequest(99));
     const departDeployTrain = new DepartDeployTrain({ ...baseOptions, log });
 
@@ -146,22 +146,22 @@ it('fetches a PR again while GitHub has not computed whether it can be merged', 
     await jest.advanceTimersByTimeAsync(10 * 1000);
     const result = await promise;
 
-    expect(github.findPullRequestsByNumbers).toHaveBeenCalledTimes(2);
-    expect(github.findPullRequestsByNumbers).toHaveBeenCalledWith([2]);
+    expect(github.findPullRequestByNumber).toHaveBeenCalledTimes(2);
+    expect(github.findPullRequestByNumber).toHaveBeenCalledWith(2);
     expect(result.pullRequests.map(item => item.getNumber())).toEqual([1, 2]);
 });
 
 it('leaves out a PR whose mergeability stays unknown after the attempts', async () => {
     jest.useFakeTimers();
     github.searchPullRequests.mockResolvedValue([pullRequest(1), pullRequest(2, { mergeable: null })]);
-    github.findPullRequestsByNumbers.mockResolvedValue([pullRequest(2, { mergeable: null })]);
+    github.findPullRequestByNumber.mockResolvedValue(pullRequest(2, { mergeable: null }));
     const departDeployTrain = new DepartDeployTrain({ ...baseOptions, log });
 
     const promise = departDeployTrain.depart();
     await jest.advanceTimersByTimeAsync(5 * 5 * 1000);
     const result = await promise;
 
-    expect(github.findPullRequestsByNumbers).toHaveBeenCalledTimes(5);
+    expect(github.findPullRequestByNumber).toHaveBeenCalledTimes(5);
     expect(result.pullRequests.map(item => item.getNumber())).toEqual([1]);
 });
 

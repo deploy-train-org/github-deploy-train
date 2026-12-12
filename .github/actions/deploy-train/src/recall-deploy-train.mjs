@@ -110,7 +110,7 @@ export default class RecallDeployTrain {
         number,
         attemptsLeft,
     }) {
-        const [pullRequest] = await this.#github.findPullRequestsByNumbers([number]);
+        const pullRequest = await this.#github.findPullRequestByNumber(number);
 
         if (pullRequest.isMergeabilityKnown() || attemptsLeft <= 1) {
             return pullRequest;

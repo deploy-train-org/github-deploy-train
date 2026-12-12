@@ -247,7 +247,7 @@ export default class DepartDeployTrain {
 
         await sleep(this.#mergeabilityIntervalMilliseconds);
 
-        const [current] = await this.#github.findPullRequestsByNumbers([pullRequest.getNumber()]);
+        const current = await this.#github.findPullRequestByNumber(pullRequest.getNumber());
 
         return this.#fetchWithKnownMergeability({
             pullRequest: current,

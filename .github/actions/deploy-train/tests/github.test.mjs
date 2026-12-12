@@ -234,6 +234,17 @@ describe('openPullRequest', () => {
     });
 });
 
+describe('findPullRequestByNumber', () => {
+    it('fetches the PR as a PullRequest', async () => {
+        octokit.rest.pulls.get.mockResolvedValue({ data: rawPullRequest(7) });
+
+        const result = await gitHub.findPullRequestByNumber(7);
+
+        expect(result).toBeInstanceOf(PullRequest);
+        expect(result.getNumber()).toBe(7);
+    });
+});
+
 describe('findPullRequestsByNumbers', () => {
     it('fetches each PR in order', async () => {
         octokit.rest.pulls.get.mockImplementation(async ({ pull_number }) => ({

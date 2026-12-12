@@ -228,6 +228,27 @@ export default class GitHub {
     }
 
     /**
+     * Fetches a PR as a PullRequest.
+     *
+     * @param {number} pullRequestNumber Pull request number.
+     * @returns {Promise<PullRequest>}
+     */
+    async findPullRequestByNumber(pullRequestNumber) {
+        const pullRequest = await this.#fetchPullRequest(pullRequestNumber);
+
+        return new PullRequest({
+            nodeId: pullRequest.node_id,
+            number: pullRequest.number,
+            title: pullRequest.title,
+            url: pullRequest.html_url,
+            sha: pullRequest.head.sha,
+            branch: pullRequest.head.ref,
+            mergeable: pullRequest.mergeable,
+            hasAutoMerge: pullRequest.auto_merge !== null,
+        });
+    }
+
+    /**
      * Fetches the PRs with the given numbers.
      *
      * @param {number[]} numbers Pull request numbers.
@@ -237,7 +258,7 @@ export default class GitHub {
         const pullRequests = [];
 
         for (const number of numbers) {
-            pullRequests.push(await this.#findPullRequestByNumber(number));
+            pullRequests.push(await this.findPullRequestByNumber(number));
         }
 
         return pullRequests;
@@ -342,27 +363,6 @@ export default class GitHub {
         });
 
         return data.items;
-    }
-
-    /**
-     * Fetches a PR as a PullRequest.
-     *
-     * @param {number} pullRequestNumber Pull request number.
-     * @returns {Promise<PullRequest>}
-     */
-    async #findPullRequestByNumber(pullRequestNumber) {
-        const pullRequest = await this.#fetchPullRequest(pullRequestNumber);
-
-        return new PullRequest({
-            nodeId: pullRequest.node_id,
-            number: pullRequest.number,
-            title: pullRequest.title,
-            url: pullRequest.html_url,
-            sha: pullRequest.head.sha,
-            branch: pullRequest.head.ref,
-            mergeable: pullRequest.mergeable,
-            hasAutoMerge: pullRequest.auto_merge !== null,
-        });
     }
 
     /**
@@ -622,7 +622,7 @@ export default class GitHub {
             throw new Error(`No pull request has ${sha} as head`);
         }
 
-        return this.#findPullRequestByNumber(associatedPullRequest.number);
+        return this.findPullRequestByNumber(associatedPullRequest.number);
     }
 
     /**
