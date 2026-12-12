@@ -19,6 +19,7 @@ function pullRequest(number, overrides = {}) {
 
 const github = {
     createMergedBranch: jest.fn(),
+    deleteBranch: jest.fn(),
     searchPullRequests: jest.fn(),
     enableAutoMergePullRequest: jest.fn(),
     openPullRequest: jest.fn(),

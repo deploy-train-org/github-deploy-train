@@ -95,6 +95,7 @@ export default class BoardDeployTrain {
 
     /**
      * Enables auto merge directly on a single PR or opens a train PR for several.
+     * The train branch is built first, so a lone PR is boarded only after the branch is deleted.
      * A PR that conflicts with the others is skipped, and the rest board without it.
      * A train that conflicts with the base branch right after it opens is built again, up to a limit.
      *
@@ -102,17 +103,19 @@ export default class BoardDeployTrain {
      * @returns {Promise<{ branch?: string, pullRequestUrl?: string }>} Empty when no PR is left to board.
      */
     async board(pullRequests) {
-        if (pullRequests.length < 2) {
-            return this.#boardWithoutTrain(pullRequests);
-        }
-
         for (let attemptNumber = 1; attemptNumber <= this.#maxAttempts; attemptNumber++) {
             const { branch, mergedPullRequests } = await this.#createTrainBranch(pullRequests);
 
             if (mergedPullRequests.length < 2) {
                 await this.#github.deleteBranch(branch);
 
-                return this.#boardWithoutTrain(mergedPullRequests);
+                if (mergedPullRequests.length === 0) {
+                    this.#log('No PR left to board');
+
+                    return {};
+                }
+
+                return this.#boardAlone(mergedPullRequests[0]);
             }
 
             this.#log(`Branch ${branch} created with ${mergedPullRequests.length} PRs`);
@@ -166,21 +169,12 @@ export default class BoardDeployTrain {
     }
 
     /**
-     * Boards the PRs that are left when there are too few for a train.
-     * Enables auto merge directly on a single PR and boards nothing when there is none.
+     * Enables auto merge directly on a PR that has no other PR to share a train with.
      *
-     * @param {PullRequest[]} pullRequests Zero or one PR.
-     * @returns {Promise<{ pullRequestUrl?: string }>} Empty when no PR is left to board.
+     * @param {PullRequest} pullRequest PR to board.
+     * @returns {Promise<{ pullRequestUrl: string }>}
      */
-    async #boardWithoutTrain(pullRequests) {
-        if (pullRequests.length === 0) {
-            this.#log('No PR left to board');
-
-            return {};
-        }
-
-        const [pullRequest] = pullRequests;
-
+    async #boardAlone(pullRequest) {
         await this.#github.enableAutoMergePullRequest(pullRequest.getNodeId());
 
         this.#log(`No train needed for #${pullRequest.getNumber()}`);
