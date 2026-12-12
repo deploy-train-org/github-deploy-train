@@ -1,4 +1,4 @@
-name: Main Decouple Deploy Train
+name: Main Decouple Deploy Train Workflow
 
 on:
   workflow_call:

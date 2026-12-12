@@ -1,4 +1,4 @@
-name: Main Depart Deploy Train
+name: Main Depart Deploy Train Workflow
 
 concurrency:
   group: main-depart-deploy-train

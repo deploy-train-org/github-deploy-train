@@ -1,4 +1,4 @@
-name: QA Depart Deploy Train
+name: QA Depart Deploy Train Workflow
 
 concurrency:
   group: qa-depart-deploy-train
