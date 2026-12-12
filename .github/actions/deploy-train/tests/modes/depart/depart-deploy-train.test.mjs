@@ -132,6 +132,16 @@ it('keeps only the PRs that can board, up to the maximum', async () => {
     expect(result.pullRequests.map(item => item.getNumber())).toEqual([1, 5, 6]);
 });
 
+it('boards the oldest PRs first when more are eligible than the maximum', async () => {
+    github.searchPullRequests.mockResolvedValue([8, 7, 6, 5, 4, 3, 2, 1].map(number => pullRequest(number)));
+    github.openPullRequest.mockResolvedValue(pullRequest(99));
+    const departDeployTrain = new DepartDeployTrain({ ...baseOptions, log });
+
+    const result = await departDeployTrain.depart();
+
+    expect(result.pullRequests.map(item => item.getNumber())).toEqual([1, 2, 3]);
+});
+
 describe('validation', () => {
     it.each([
         ['label', '', 'Label cannot be blank'],
