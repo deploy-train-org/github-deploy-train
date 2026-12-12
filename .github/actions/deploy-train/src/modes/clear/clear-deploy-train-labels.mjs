@@ -39,7 +39,7 @@ export default class ClearDeployTrainLabels {
      * @param {number} pullRequestNumber Pull request number.
      * @returns {Promise<void>}
      */
-    async clear(pullRequestNumber) {
+    async clearLabels(pullRequestNumber) {
         for (const label of [BoardDeployTrain.readyLabel, BoardDeployTrain.boardedLabel]) {
             await this.#github.removeLabelFromPullRequest({
                 number: pullRequestNumber,

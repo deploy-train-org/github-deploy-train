@@ -5,7 +5,7 @@ const core = {
     setOutput: jest.fn(),
     info: jest.fn(),
 };
-const clear = jest.fn();
+const clearLabels = jest.fn();
 const ClearDeployTrainLabels = jest.fn();
 const GitHub = jest.fn(function (options) {
     this.options = options;
@@ -26,7 +26,7 @@ beforeEach(() => {
     jest.resetAllMocks();
     core.getInput.mockImplementation(name => inputs[name]);
     ClearDeployTrainLabels.mockImplementation(function () {
-        this.clear = clear;
+        this.clearLabels = clearLabels;
     });
 });
 
@@ -37,5 +37,5 @@ it('clears the deploy train labels of a PR', async () => {
         github: expect.any(GitHub),
         log: core.info,
     });
-    expect(clear).toHaveBeenCalledWith(42);
+    expect(clearLabels).toHaveBeenCalledWith(42);
 });
