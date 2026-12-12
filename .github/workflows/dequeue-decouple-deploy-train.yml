@@ -1,0 +1,22 @@
+name: Dequeue Decouple Deploy Train
+
+on:
+  pull_request:
+    types:
+      - dequeued
+    branches:
+      - main
+      - qa
+
+jobs:
+  log-dequeued-deploy-train:
+    name: Log Dequeued Deploy Train
+    if: startsWith(github.head_ref, 'deploy-train-to-')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Log the event without the pull request
+        env:
+          EVENT: ${{ toJSON(github.event) }}
+        run: |
+          echo "Train ${{ github.head_ref }} left the merge queue"
+          jq 'del(.pull_request, .repository, .sender, .organization)' <<< "$EVENT"
