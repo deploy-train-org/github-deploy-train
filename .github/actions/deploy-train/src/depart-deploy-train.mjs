@@ -48,11 +48,11 @@ export default class DepartDeployTrain {
     #log;
 
     /**
-     * Boards PRs on a train.
+     * Title of the train PR.
      *
-     * @type {BoardDeployTrain}
+     * @type {string}
      */
-    #boardDeployTrain;
+    #pullRequestTitle;
 
     /**
      * Milliseconds between polls for eligible PRs.
@@ -101,6 +101,14 @@ export default class DepartDeployTrain {
             throw new TypeError('Label cannot be blank');
         }
 
+        if (!baseBranch) {
+            throw new TypeError('Base branch cannot be blank');
+        }
+
+        if (!pullRequestTitle) {
+            throw new TypeError('Pull request title cannot be blank');
+        }
+
         if (!Number.isInteger(maxPullRequests) || maxPullRequests <= 0) {
             throw new TypeError('Max pull requests must be a positive integer');
         }
@@ -114,13 +122,8 @@ export default class DepartDeployTrain {
         this.#baseBranch = baseBranch;
         this.#maxPullRequests = maxPullRequests;
         this.#maxWaitMinutes = maxWaitMinutes;
+        this.#pullRequestTitle = pullRequestTitle;
         this.#log = log;
-        this.#boardDeployTrain = new BoardDeployTrain({
-            github,
-            baseBranch,
-            pullRequestTitle,
-            log,
-        });
     }
 
     /**
@@ -148,10 +151,17 @@ export default class DepartDeployTrain {
 
         this.#log(`Departing, ${reason}`);
 
+        const boardDeployTrain = new BoardDeployTrain({
+            github: this.#github,
+            baseBranch: this.#baseBranch,
+            pullRequestTitle: this.#pullRequestTitle,
+            log: this.#log,
+        });
+
         const {
             branch,
             pullRequestUrl,
-        } = await this.#boardDeployTrain.board(pullRequests);
+        } = await boardDeployTrain.board(pullRequests);
 
         return {
             pullRequests,
