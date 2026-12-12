@@ -1,6 +1,5 @@
 import * as github from '@actions/github';
 import DeployTrainBranch from './deploy-train-branch.mjs';
-import { enableAutoMergeMutation } from './graphql.mjs';
 import PullRequest from './pull-request.mjs';
 
 /**
@@ -399,13 +398,25 @@ export default class GitHub {
      * @returns {Promise<void>}
      */
     async enableAutoMergePullRequest({ pullRequestNodeId }) {
-        await this.#octokit.graphql(
-            enableAutoMergeMutation,
-            {
-                owner: this.#owner,
-                repo: this.#repo,
-                pullRequestNodeId,
-            },
-        );
+        const graphqlQuery = `
+            mutation(
+                $pullRequestNodeId: ID!
+            ) {
+                enablePullRequestAutoMerge(
+                    input: {
+                        pullRequestId: $pullRequestNodeId
+                        mergeMethod: MERGE
+                    }
+                ) {
+                    clientMutationId
+                }
+            }
+        `;
+        
+        await this.#octokit.graphql(graphqlQuery, {
+            owner: this.#owner,
+            repo: this.#repo,
+            pullRequestNodeId,
+        });
     }
 }
