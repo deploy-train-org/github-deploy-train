@@ -387,25 +387,39 @@ export default class GitHub {
 
     /**
      * Fetches the raw PR, again while it is open and GitHub has not computed whether it can be merged.
-     * Stops when the attempts end and returns the last fetch.
+     * The last attempt is returned as it is when the attempts end.
      *
      * @param {number} number Pull request number.
      * @returns {Promise<object>} Raw pull request.
      */
     async #fetchPullRequest(number) {
-        for (let fetchNumber = 1; ; fetchNumber++) {
-            const { data: pullRequest } = await this.#octokit.rest.pulls.get({
-                owner: this.#owner,
-                repo: this.#repo,
-                pull_number: number,
-            });
+        for (let fetchNumber = 1; fetchNumber < this.#mergeabilityMaxAttempts; fetchNumber++) {
+            const pullRequest = await this.#getPullRequest(number);
 
-            if (pullRequest.state !== 'open' || pullRequest.mergeable !== null || fetchNumber >= this.#mergeabilityMaxAttempts) {
+            if (pullRequest.state !== 'open' || pullRequest.mergeable !== null) {
                 return pullRequest;
             }
 
             await this.#waitBeforeFetchingAgain(fetchNumber);
         }
+
+        return this.#getPullRequest(number);
+    }
+
+    /**
+     * Gets the raw PR once.
+     *
+     * @param {number} number Pull request number.
+     * @returns {Promise<object>} Raw pull request.
+     */
+    async #getPullRequest(number) {
+        const { data } = await this.#octokit.rest.pulls.get({
+            owner: this.#owner,
+            repo: this.#repo,
+            pull_number: number,
+        });
+
+        return data;
     }
 
     /**
