@@ -171,6 +171,39 @@ createPullRequest()
     echo "$number"
 }
 
+# Creates a branch from the base branch that removes the given files, opens a PR and prints its number.
+# Records the number and the branch, so that the cleanup can close them.
+createRemovalPullRequest()
+{
+    local randomId
+    local branch
+    local url
+    local number
+
+    randomId=$(newRandomId)
+    branch="test/scenario-$randomId"
+
+    log "Creating $branch removing $*"
+
+    git -C "$worktreeDir" fetch --quiet "$remote" "$baseBranch"
+    git -C "$worktreeDir" switch --quiet -c "$branch" "$remote/$baseBranch"
+    git -C "$worktreeDir" rm --quiet -- "$@"
+    git -C "$worktreeDir" commit --quiet -m "test: remove $*"
+    git -C "$worktreeDir" push --quiet -u "$remote" "$branch"
+
+    url=$(gh pr create \
+        --base "$baseBranch" \
+        --head "$branch" \
+        --title "test: scenario $randomId" \
+        --body "Automated PR created by a test scenario.")
+
+    number="${url##*/}"
+
+    echo "$number $branch" >> "$createdFile"
+
+    echo "$number"
+}
+
 labelPullRequest()
 {
     log "Labeling PR #$1"
@@ -425,6 +458,22 @@ pullRequestField()
 pullRequestState()
 {
     pullRequestField "$1" state
+}
+
+# Succeeds when the title of the PR starts with the prefix and ends with the position of the train, such as (1/2).
+titleIsDecoupled()
+{
+    [[ "$(pullRequestField "$1" title)" =~ ^Decoupled\ Deploy\ Train\ To\ [A-Za-z]+\ \([0-9]+/[0-9]+\)$ ]]
+}
+
+# Prints the number of the newest merged train that lists the given PR, and fails when there is none.
+mergedTrainNumberListing()
+{
+    local branch
+
+    branch=$(trainBranchListingInState MERGED "$@")
+
+    trainPullRequestNumber "$branch"
 }
 
 # Succeeds when auto merge is enabled on the PR, or when it already merged the PR and the request is gone.
