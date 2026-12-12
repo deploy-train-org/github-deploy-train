@@ -216,7 +216,7 @@ export default class GitHub {
     }
 
     /**
-     * Opens a PR and returns it.
+     * Opens a PR and returns it once GitHub has computed whether it conflicts.
      *
      * @param {object} options
      * @param {string} options.head Head branch.
@@ -240,16 +240,7 @@ export default class GitHub {
             body: pullRequestBody,
         });
 
-        return new PullRequest({
-            nodeId: pullRequest.node_id,
-            number: pullRequest.number,
-            title: pullRequest.title,
-            url: pullRequest.html_url,
-            sha: pullRequest.head.sha,
-            branch: pullRequest.head.ref,
-            mergeable: pullRequest.mergeable,
-            hasAutoMerge: pullRequest.auto_merge !== null,
-        });
+        return this.findPullRequestByNumber(pullRequest.number);
     }
 
     /**
