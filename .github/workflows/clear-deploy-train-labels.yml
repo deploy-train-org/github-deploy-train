@@ -1,4 +1,4 @@
-name: Clear Deploy Train Labels
+name: Clear Deploy Train Labels Workflow
 
 on:
   pull_request:

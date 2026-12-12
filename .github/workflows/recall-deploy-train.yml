@@ -1,4 +1,4 @@
-name: Recall Deploy Train
+name: Recall Deploy Train Workflow
 
 on:
   push:
