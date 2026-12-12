@@ -1,7 +1,7 @@
 name: Clear Deploy Train Labels
 
 on:
-  pull_request_target:
+  pull_request:
     types:
       - closed
     branches:
@@ -18,6 +18,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.base_ref }}
 
       - name: Setup node
         uses: actions/setup-node@v4
