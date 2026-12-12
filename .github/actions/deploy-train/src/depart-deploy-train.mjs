@@ -193,16 +193,24 @@ export default class DepartDeployTrain {
     }
 
     /**
-     * Lists the PRs that are ready to board, up to the maximum.
+     * Lists the PRs that can board, up to the maximum.
+     * They have the ready label, are not on a train yet, wait for no review, have no requested changes and are not queued.
      *
      * @returns {Promise<PullRequest[]>}
      */
     async #listEligiblePullRequests() {
-        return this.#github.listEligiblePullRequests({
-            label: this.#label,
+        const pullRequests = await this.#github.searchPullRequests({
             baseBranch: this.#baseBranch,
-            maxPullRequests: this.#maxPullRequests,
+            label: this.#label,
+            excludedLabel: BoardDeployTrain.boardedLabel,
+            reviewRequired: false,
+            changesRequested: false,
+            queued: false,
         });
+
+        return pullRequests
+            .filter(pullRequest => pullRequest.isBoardable())
+            .slice(0, this.#maxPullRequests);
     }
 
     /**

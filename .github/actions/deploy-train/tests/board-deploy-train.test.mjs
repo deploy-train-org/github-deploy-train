@@ -21,6 +21,8 @@ const github = {
     deleteBranch: jest.fn(),
     enableAutoMergePullRequest: jest.fn(),
     openPullRequest: jest.fn(),
+    addLabelToPullRequest: jest.fn(),
+    removeLabelFromPullRequest: jest.fn(),
 };
 
 const options = {
@@ -30,6 +32,10 @@ const options = {
 };
 
 let log;
+
+function addedLabels() {
+    return github.addLabelToPullRequest.mock.calls.map(([{ number, label }]) => [number, label]);
+}
 
 const trainBranch = 'deploy-train-to-main/2026-12-12T20-30-15-123Z';
 
@@ -82,6 +88,7 @@ it('creates the train branch and PR for several PRs', async () => {
         pullRequestBody: '- #1 Title 1\n- #2 Title 2\n- #3 Title 3',
     });
     expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith('node-99');
+    expect(addedLabels()).toEqual([[1, 'On Deploy Train'], [2, 'On Deploy Train'], [3, 'On Deploy Train']]);
     expect(log).toHaveBeenCalledWith(`Branch ${trainBranch} created with 3 PRs`);
     expect(log).toHaveBeenCalledWith('PR opened: https://example.com/99');
 });
@@ -115,6 +122,7 @@ describe('merge conflicts', () => {
         expect(github.openPullRequest).toHaveBeenCalledWith(expect.objectContaining({
             pullRequestBody: '- #1 Title 1\n- #3 Title 3',
         }));
+        expect(addedLabels()).toEqual([[1, 'On Deploy Train'], [3, 'On Deploy Train']]);
         expect(log).toHaveBeenCalledWith('Merge conflict on #2, skipping it');
         expect(log).toHaveBeenCalledWith(`Branch ${trainBranch} created with 2 PRs`);
     });
@@ -154,6 +162,7 @@ describe('merge conflicts', () => {
         expect(github.deleteBranch).toHaveBeenCalledWith(trainBranch);
         expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith('node-1');
         expect(github.openPullRequest).not.toHaveBeenCalled();
+        expect(github.addLabelToPullRequest).not.toHaveBeenCalled();
     });
 
     it('deletes the branch and boards nothing when every PR conflicts', async () => {
@@ -189,5 +198,18 @@ describe('merge conflicts', () => {
         const boardDeployTrain = new BoardDeployTrain({ ...options, log });
 
         await expect(boardDeployTrain.board([pullRequest(1), pullRequest(2)])).rejects.toBe(error);
+    });
+});
+
+describe('unboard', () => {
+    it('removes the label from each PR', async () => {
+        const boardDeployTrain = new BoardDeployTrain({ ...options, log });
+
+        await boardDeployTrain.unboard([pullRequest(1), pullRequest(2)]);
+
+        expect(github.removeLabelFromPullRequest.mock.calls).toEqual([
+            [{ number: 1, label: 'On Deploy Train' }],
+            [{ number: 2, label: 'On Deploy Train' }],
+        ]);
     });
 });

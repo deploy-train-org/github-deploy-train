@@ -1,5 +1,6 @@
 import * as github from '@actions/github';
 import Commit from './commit.mjs';
+import GitHubSearchQuery from './github-search-query.mjs';
 import PullRequest from './pull-request.mjs';
 
 /**
@@ -38,38 +39,40 @@ export default class GitHub {
     }
 
     /**
-     * Lists mergeable PRs with the label that do not have auto merge yet, up to the maximum.
+     * Searches the open PRs of a base branch that match the criteria.
+     * A criterion left out does not filter anything.
      *
-     * @param {object} options
-     * @param {string} options.label Label that marks a PR as ready.
-     * @param {string} options.baseBranch Base branch of the PRs.
-     * @param {number} options.maxPullRequests Maximum number of PRs returned.
+     * @param {object} criteria
+     * @param {string} criteria.baseBranch Base branch of the PRs.
+     * @param {string | null} [criteria.label] Label the PRs must have.
+     * @param {string | null} [criteria.excludedLabel] Label the PRs must not have.
+     * @param {boolean | null} [criteria.reviewRequired] Whether the PRs wait for a required review.
+     * @param {boolean | null} [criteria.changesRequested] Whether the PRs have requested changes.
+     * @param {boolean | null} [criteria.queued] Whether the PRs are in the merge queue.
      * @returns {Promise<PullRequest[]>}
      */
-    async listEligiblePullRequests({
-        label,
+    async searchPullRequests({
         baseBranch,
-        maxPullRequests,
+        label = null,
+        excludedLabel = null,
+        reviewRequired = null,
+        changesRequested = null,
+        queued = null,
     }) {
-        const search = [
-            `repo:${this.#owner}/${this.#repo}`,
-            'is:pr',
-            'is:open',
-            `base:${baseBranch}`,
-            '-review:required',
-            '-review:changes_requested',
-            '-is:queued',
-            `label:"${label}"`,
-        ].join(' ');
+        const query = GitHubSearchQuery.ofOpenPullRequests({
+            owner: this.#owner,
+            repo: this.#repo,
+            baseBranch,
+        })
+            .withLabel(label)
+            .withoutLabel(excludedLabel)
+            .withQualifier({ qualifier: 'review:required', enabled: reviewRequired })
+            .withQualifier({ qualifier: 'review:changes_requested', enabled: changesRequested })
+            .withQualifier({ qualifier: 'is:queued', enabled: queued });
 
-        const items = await this.#searchPullRequests(search);
+        const items = await this.#searchPullRequests(query.toString());
 
-        const pullRequests = await this.findPullRequestsByNumbers(items.map(item => item.number));
-
-        return pullRequests
-            .filter(pullRequest => pullRequest.getMergeable())
-            .filter(pullRequest => !pullRequest.getHasAutoMerge())
-            .slice(0, maxPullRequests);
+        return this.findPullRequestsByNumbers(items.map(item => item.number));
     }
 
     /**
@@ -107,6 +110,52 @@ export default class GitHub {
 
             throw error;
         });
+    }
+
+    /**
+     * Adds a label to a PR, creating the label when it does not exist.
+     *
+     * @param {object} options
+     * @param {number} options.number Pull request number.
+     * @param {string} options.label Label to add.
+     * @returns {Promise<void>}
+     */
+    async addLabelToPullRequest({
+        number,
+        label,
+    }) {
+        await this.#octokit.rest.issues.addLabels({
+            owner: this.#owner,
+            repo: this.#repo,
+            issue_number: number,
+            labels: [label],
+        });
+    }
+
+    /**
+     * Removes a label from a PR, doing nothing when the PR does not have it.
+     *
+     * @param {object} options
+     * @param {number} options.number Pull request number.
+     * @param {string} options.label Label to remove.
+     * @returns {Promise<void>}
+     */
+    async removeLabelFromPullRequest({
+        number,
+        label,
+    }) {
+        try {
+            await this.#octokit.rest.issues.removeLabel({
+                owner: this.#owner,
+                repo: this.#repo,
+                issue_number: number,
+                name: label,
+            });
+        } catch (error) {
+            if (error.status !== 404) {
+                throw error;
+            }
+        }
     }
 
     /**

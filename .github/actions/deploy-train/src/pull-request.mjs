@@ -172,4 +172,13 @@ export default class PullRequest {
     getHasAutoMerge() {
         return this.#hasAutoMerge;
     }
+
+    /**
+     * Tells whether the PR can board a train, which needs it to be mergeable and to have no auto merge yet.
+     *
+     * @returns {boolean}
+     */
+    isBoardable() {
+        return this.#mergeable === true && !this.#hasAutoMerge;
+    }
 }

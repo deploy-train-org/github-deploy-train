@@ -40,6 +40,17 @@ it.each([0, -1, 1.5, '1', null])('rejects number %s', number => {
         .toThrow('Number must be a positive integer');
 });
 
+it.each([
+    [true, false, true],
+    [true, true, false],
+    [false, false, false],
+    [null, false, false],
+])('is boardable when mergeable is %s and auto merge is %s: %s', (mergeable, hasAutoMerge, boardable) => {
+    const pullRequest = new PullRequest({ ...validFields, mergeable, hasAutoMerge });
+
+    expect(pullRequest.isBoardable()).toBe(boardable);
+});
+
 it.each(['unknown', 'true', 1])('rejects mergeable %s', mergeable => {
     expect(() => new PullRequest({ ...validFields, mergeable }))
         .toThrow('Mergeable must be true, false or null');

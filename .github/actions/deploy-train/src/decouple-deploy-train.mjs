@@ -26,18 +26,18 @@ export default class DecoupleDeployTrain {
     #failedTrainBranch;
 
     /**
+     * Boards PRs on a train.
+     *
+     * @type {BoardDeployTrain}
+     */
+    #boardDeployTrain;
+
+    /**
      * Number of trains the failed train is split into.
      *
      * @type {number}
      */
     #decoupleFactor;
-
-    /**
-     * Title of the PRs opened for the new trains.
-     *
-     * @type {string}
-     */
-    #pullRequestTitle;
 
     /**
      * Logs a message.
@@ -85,9 +85,14 @@ export default class DecoupleDeployTrain {
         this.#github = github;
         this.#baseBranch = baseBranch;
         this.#failedTrainBranch = failedTrainBranch;
-        this.#pullRequestTitle = pullRequestTitle;
         this.#decoupleFactor = decoupleFactor;
         this.#log = log;
+        this.#boardDeployTrain = new BoardDeployTrain({
+            github,
+            baseBranch,
+            pullRequestTitle,
+            log,
+        });
     }
 
     /**
@@ -102,6 +107,8 @@ export default class DecoupleDeployTrain {
         await this.#closeFailedTrainPullRequests();
 
         await this.#deleteFailedTrainBranch();
+
+        await this.#boardDeployTrain.unboard(pullRequests);
 
         await this.#boardGroups(pullRequests);
     }
@@ -155,15 +162,8 @@ export default class DecoupleDeployTrain {
     async #boardGroups(pullRequests) {
         this.#log(`Decoupling ${this.#failedTrainBranch}`);
 
-        const boardDeployTrain = new BoardDeployTrain({
-            github: this.#github,
-            baseBranch: this.#baseBranch,
-            pullRequestTitle: this.#pullRequestTitle,
-            log: this.#log,
-        });
-
         for (const group of this.#splitPullRequests(pullRequests)) {
-            await boardDeployTrain.board(group);
+            await this.#boardDeployTrain.board(group);
         }
     }
 
