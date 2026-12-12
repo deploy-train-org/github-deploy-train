@@ -52,13 +52,12 @@ it.each([
 });
 
 it.each([
-    [true, true, false],
-    [false, true, true],
-    [null, false, false],
-])('with mergeable %s the mergeability is known %s and the conflict is %s', (mergeable, known, conflict) => {
+    [true, false],
+    [false, true],
+    [null, false],
+])('with mergeable %s the conflict is %s', (mergeable, conflict) => {
     const pullRequest = new PullRequest({ ...validFields, mergeable });
 
-    expect(pullRequest.isMergeabilityKnown()).toBe(known);
     expect(pullRequest.hasConflict()).toBe(conflict);
 });
 

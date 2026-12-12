@@ -2,6 +2,7 @@ import * as github from '@actions/github';
 import Commit from './commit.mjs';
 import GitHubSearchQuery from './github-search-query.mjs';
 import PullRequest from './pull-request.mjs';
+import sleep from './sleep.mjs';
 
 /**
  * GitHub API client bound to the current repository.
@@ -24,6 +25,24 @@ export default class GitHub {
      * @type {string}
      */
     #repo;
+
+    /**
+     * How many times to fetch an open PR whose mergeability is not computed yet before giving up.
+     * @type {number}
+     */
+    #mergeabilityMaxAttempts = 12;
+
+    /**
+     * Milliseconds before the second fetch of a PR whose mergeability is not computed yet, doubled before each next fetch.
+     * @type {number}
+     */
+    #mergeabilityInitialDelayMilliseconds = 1000;
+
+    /**
+     * Milliseconds that the delay between the fetches of a PR whose mergeability is not computed yet never exceeds.
+     * @type {number}
+     */
+    #mergeabilityMaxDelayMilliseconds = 15 * 1000;
 
     /**
      * Creates the client and reads the current repository.
@@ -228,6 +247,28 @@ export default class GitHub {
     }
 
     /**
+     * Fetches a PR as a PullRequest.
+     * An open PR whose mergeability GitHub has not computed yet is fetched again until it is, or until the attempts end, waiting longer before each fetch up to a limit.
+     *
+     * @param {number} pullRequestNumber Pull request number.
+     * @returns {Promise<PullRequest>}
+     */
+    async findPullRequestByNumber(pullRequestNumber) {
+        const pullRequest = await this.#fetchPullRequest(pullRequestNumber);
+
+        return new PullRequest({
+            nodeId: pullRequest.node_id,
+            number: pullRequest.number,
+            title: pullRequest.title,
+            url: pullRequest.html_url,
+            sha: pullRequest.head.sha,
+            branch: pullRequest.head.ref,
+            mergeable: pullRequest.mergeable,
+            hasAutoMerge: pullRequest.auto_merge !== null,
+        });
+    }
+
+    /**
      * Fetches the PRs with the given numbers.
      *
      * @param {number[]} numbers Pull request numbers.
@@ -237,7 +278,7 @@ export default class GitHub {
         const pullRequests = [];
 
         for (const number of numbers) {
-            pullRequests.push(await this.#findPullRequestByNumber(number));
+            pullRequests.push(await this.findPullRequestByNumber(number));
         }
 
         return pullRequests;
@@ -345,33 +386,33 @@ export default class GitHub {
     }
 
     /**
-     * Fetches a PR as a PullRequest.
+     * Fetches the raw PR, again while it is open and GitHub has not computed whether it can be merged.
+     * The last attempt is returned as it is when the attempts end.
      *
-     * @param {number} pullRequestNumber Pull request number.
-     * @returns {Promise<PullRequest>}
+     * @param {number} number Pull request number.
+     * @returns {Promise<object>} Raw pull request.
      */
-    async #findPullRequestByNumber(pullRequestNumber) {
-        const pullRequest = await this.#fetchPullRequest(pullRequestNumber);
+    async #fetchPullRequest(number) {
+        for (let fetchNumber = 1; fetchNumber < this.#mergeabilityMaxAttempts; fetchNumber++) {
+            const pullRequest = await this.#getPullRequest(number);
 
-        return new PullRequest({
-            nodeId: pullRequest.node_id,
-            number: pullRequest.number,
-            title: pullRequest.title,
-            url: pullRequest.html_url,
-            sha: pullRequest.head.sha,
-            branch: pullRequest.head.ref,
-            mergeable: pullRequest.mergeable,
-            hasAutoMerge: pullRequest.auto_merge !== null,
-        });
+            if (pullRequest.state !== 'open' || pullRequest.mergeable !== null) {
+                return pullRequest;
+            }
+
+            await this.#waitBeforeFetchingAgain(fetchNumber);
+        }
+
+        return this.#getPullRequest(number);
     }
 
     /**
-     * Fetches the raw PR data.
+     * Gets the raw PR once.
      *
      * @param {number} number Pull request number.
-     * @returns {Promise<object>}
+     * @returns {Promise<object>} Raw pull request.
      */
-    async #fetchPullRequest(number) {
+    async #getPullRequest(number) {
         const { data } = await this.#octokit.rest.pulls.get({
             owner: this.#owner,
             repo: this.#repo,
@@ -622,7 +663,7 @@ export default class GitHub {
             throw new Error(`No pull request has ${sha} as head`);
         }
 
-        return this.#findPullRequestByNumber(associatedPullRequest.number);
+        return this.findPullRequestByNumber(associatedPullRequest.number);
     }
 
     /**
@@ -640,5 +681,21 @@ export default class GitHub {
         });
 
         return data;
+    }
+
+    /**
+     * Waits before fetching again a PR whose mergeability is not computed yet.
+     * The wait starts at the initial delay, doubles after each fetch and never exceeds the maximum delay.
+     *
+     * @param {number} fetchNumber Ordinal of the fetch just made, starting at one.
+     * @returns {Promise<void>}
+     */
+    async #waitBeforeFetchingAgain (fetchNumber) {
+        const sleepInMs = Math.min(
+            this.#mergeabilityInitialDelayMilliseconds * 2 ** (fetchNumber - 1),
+            this.#mergeabilityMaxDelayMilliseconds,
+        );
+
+        await sleep(sleepInMs);
     }
 }

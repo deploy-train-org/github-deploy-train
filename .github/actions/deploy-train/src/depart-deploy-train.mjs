@@ -62,20 +62,6 @@ export default class DepartDeployTrain {
     #pollIntervalMilliseconds = 30 * 1000;
 
     /**
-     * How many times to look at a PR whose mergeability GitHub has not computed yet before giving up.
-     *
-     * @type {number}
-     */
-    #mergeabilityMaxAttempts = 6;
-
-    /**
-     * Milliseconds between the looks at a PR whose mergeability is not computed yet.
-     *
-     * @type {number}
-     */
-    #mergeabilityIntervalMilliseconds = 5 * 1000;
-
-    /**
      * Validates the options and stores them.
      *
      * @param {object} options
@@ -205,7 +191,6 @@ export default class DepartDeployTrain {
     /**
      * Lists the PRs that can board, up to the maximum.
      * They have the ready label, are not on a train yet, wait for no review, have no requested changes and are not queued.
-     * A PR whose mergeability GitHub has not computed yet is fetched again, so that a PR labeled right after it was opened is not left behind.
      *
      * @returns {Promise<PullRequest[]>}
      */
@@ -219,40 +204,9 @@ export default class DepartDeployTrain {
             queued: false,
         });
 
-        const resolvedPullRequests = await Promise.all(pullRequests.map(pullRequest => this.#fetchWithKnownMergeability({
-            pullRequest,
-            attemptsLeft: this.#mergeabilityMaxAttempts,
-        })));
-
-        return resolvedPullRequests
+        return pullRequests
             .filter(pullRequest => pullRequest.isBoardable())
             .slice(0, this.#maxPullRequests);
-    }
-
-    /**
-     * Fetches a PR again until GitHub has computed whether it can be merged, or until the attempts end.
-     *
-     * @param {object} options
-     * @param {PullRequest} options.pullRequest PR as last fetched.
-     * @param {number} options.attemptsLeft Attempts left.
-     * @returns {Promise<PullRequest>}
-     */
-    async #fetchWithKnownMergeability({
-        pullRequest,
-        attemptsLeft,
-    }) {
-        if (pullRequest.isMergeabilityKnown() || attemptsLeft <= 1) {
-            return pullRequest;
-        }
-
-        await sleep(this.#mergeabilityIntervalMilliseconds);
-
-        const [current] = await this.#github.findPullRequestsByNumbers([pullRequest.getNumber()]);
-
-        return this.#fetchWithKnownMergeability({
-            pullRequest: current,
-            attemptsLeft: attemptsLeft - 1,
-        });
     }
 
     /**
