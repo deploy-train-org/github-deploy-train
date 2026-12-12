@@ -102,22 +102,8 @@ export default class BoardDeployTrain {
      * @returns {Promise<{ branch?: string, pullRequestUrl?: string }>} Empty when no PR is left to board.
      */
     async board(pullRequests) {
-        if (pullRequests.length === 0) {
-            this.#log('No PR left to board');
-
-            return {};
-        }
-
-        if (pullRequests.length === 1) {
-            const [pullRequest] = pullRequests;
-
-            await this.#github.enableAutoMergePullRequest(pullRequest.getNodeId());
-
-            this.#log(`No train needed for #${pullRequest.getNumber()}`);
-
-            return {
-                pullRequestUrl: pullRequest.getUrl(),
-            };
+        if (pullRequests.length < 2) {
+            return this.#boardWithoutTrain(pullRequests);
         }
 
         for (let attemptNumber = 1; attemptNumber <= this.#maxAttempts; attemptNumber++) {
@@ -126,7 +112,7 @@ export default class BoardDeployTrain {
             if (mergedPullRequests.length < 2) {
                 await this.#github.deleteBranch(branch);
 
-                return this.board(mergedPullRequests);
+                return this.#boardWithoutTrain(mergedPullRequests);
             }
 
             this.#log(`Branch ${branch} created with ${mergedPullRequests.length} PRs`);
@@ -177,6 +163,31 @@ export default class BoardDeployTrain {
                 label: BoardDeployTrain.boardedLabel,
             });
         }
+    }
+
+    /**
+     * Boards the PRs that are left when there are too few for a train.
+     * Enables auto merge directly on a single PR and boards nothing when there is none.
+     *
+     * @param {PullRequest[]} pullRequests Zero or one PR.
+     * @returns {Promise<{ pullRequestUrl?: string }>} Empty when no PR is left to board.
+     */
+    async #boardWithoutTrain(pullRequests) {
+        if (pullRequests.length === 0) {
+            this.#log('No PR left to board');
+
+            return {};
+        }
+
+        const [pullRequest] = pullRequests;
+
+        await this.#github.enableAutoMergePullRequest(pullRequest.getNodeId());
+
+        this.#log(`No train needed for #${pullRequest.getNumber()}`);
+
+        return {
+            pullRequestUrl: pullRequest.getUrl(),
+        };
     }
 
     /**
