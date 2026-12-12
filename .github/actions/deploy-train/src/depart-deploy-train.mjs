@@ -162,11 +162,7 @@ export default class DepartDeployTrain {
      * @returns {Promise<{ pullRequests: PullRequest[], reason: string }>}
      */
     async #waitForPullRequests(startedAt) {
-        const pullRequests = await this.#github.listEligiblePullRequests({
-            label: this.#label,
-            baseBranch: this.#baseBranch,
-            maxPullRequests: this.#maxPullRequests,
-        });
+        const pullRequests = await this.#listEligiblePullRequests();
 
         if (pullRequests.length === 0) {
             return {
@@ -194,6 +190,19 @@ export default class DepartDeployTrain {
         await this.#waitForNextPoll();
 
         return this.#waitForPullRequests(startedAt);
+    }
+
+    /**
+     * Lists the PRs that are ready to board, up to the maximum.
+     *
+     * @returns {Promise<PullRequest[]>}
+     */
+    async #listEligiblePullRequests() {
+        return this.#github.listEligiblePullRequests({
+            label: this.#label,
+            baseBranch: this.#baseBranch,
+            maxPullRequests: this.#maxPullRequests,
+        });
     }
 
     /**

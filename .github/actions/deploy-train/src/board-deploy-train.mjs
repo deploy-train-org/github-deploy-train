@@ -81,6 +81,30 @@ export default class BoardDeployTrain {
             };
         }
 
+        const branch = await this.#createTrainBranch(pullRequests);
+
+        const openedPullRequest = await this.#openTrainPullRequest({
+            branch,
+            pullRequests,
+        });
+
+        await this.#github.enableAutoMergePullRequest(openedPullRequest.getNodeId());
+
+        this.#log(`PR opened: ${openedPullRequest.getUrl()}`);
+
+        return {
+            branch,
+            pullRequestUrl: openedPullRequest.getUrl(),
+        };
+    }
+
+    /**
+     * Creates the branch of the train with every PR merged into it.
+     *
+     * @param {PullRequest[]} pullRequests PRs to merge.
+     * @returns {Promise<string>} Name of the created branch.
+     */
+    async #createTrainBranch(pullRequests) {
         const pullRequestNumbers = pullRequests.map(pullRequest => pullRequest.getNumber());
 
         const deployTrainBranch = new DeployTrainBranch({
@@ -98,24 +122,30 @@ export default class BoardDeployTrain {
 
         this.#log(`Branch ${branch} created with ${pullRequests.length} PRs`);
 
+        return branch;
+    }
+
+    /**
+     * Opens the PR of the train, listing the boarded PRs in its body.
+     *
+     * @param {object} options
+     * @param {string} options.branch Branch of the train.
+     * @param {PullRequest[]} options.pullRequests PRs on the train.
+     * @returns {Promise<PullRequest>}
+     */
+    async #openTrainPullRequest({
+        branch,
+        pullRequests,
+    }) {
         const pullRequestBody = pullRequests
             .map(pullRequest => `- #${pullRequest.getNumber()} ${pullRequest.getTitle()}`)
             .join('\n');
 
-        const openedPullRequest = await this.#github.openPullRequest({
+        return this.#github.openPullRequest({
             head: branch,
             baseBranch: this.#baseBranch,
             pullRequestTitle: this.#pullRequestTitle,
             pullRequestBody,
         });
-
-        await this.#github.enableAutoMergePullRequest(openedPullRequest.getNodeId());
-
-        this.#log(`PR opened: ${openedPullRequest.getUrl()}`);
-
-        return {
-            branch,
-            pullRequestUrl: openedPullRequest.getUrl(),
-        };
     }
 }
