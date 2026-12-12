@@ -1,12 +1,13 @@
 name: QA Depart Deploy Train
 
 concurrency:
-  group: qa-depart-deploy-train-${{ github.event.pull_request.number }}
+  group: qa-depart-deploy-train-${{ github.event.pull_request.number || github.event.check_suite.head_sha }}
   cancel-in-progress: false
 
 on:
   pull_request:
     types:
+      - opened
       - labeled
       - reopened
       - synchronize
@@ -14,13 +15,25 @@ on:
     branches:
       - qa
 
+  check_suite:
+    types:
+      - completed
+
+  workflow_dispatch:
+
 jobs:
   depart-deploy-train:
     name: Depart Deploy Train
-    if: contains(github.event.pull_request.labels.*.name, 'Ready To Deploy Train')
+    if: |
+      github.event_name == 'pull_request' &&
+      contains(github.event.pull_request.labels.*.name, 'Ready To Deploy Train') ||
+      github.event_name == 'check_suite' &&
+      github.event.check_suite.conclusion == 'success' ||
+      github.event_name == 'workflow_dispatch'
     permissions:
       contents: write
       pull-requests: write
+      checks: read
     uses: ./.github/workflows/depart-deploy-train.yml
     with:
       base-branch: qa
