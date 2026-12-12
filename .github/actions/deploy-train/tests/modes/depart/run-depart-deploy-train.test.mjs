@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
 
-import PullRequest from '../../src/pull-request.mjs';
+import PullRequest from '../../../src/pull-request.mjs';
 
 const core = {
     getInput: jest.fn(),
@@ -14,10 +14,10 @@ const GitHub = jest.fn(function (options) {
 });
 
 jest.unstable_mockModule('@actions/core', () => core);
-jest.unstable_mockModule('../../src/github.mjs', () => ({ default: GitHub }));
-jest.unstable_mockModule('../../src/depart/depart-deploy-train.mjs', () => ({ default: DepartDeployTrain }));
+jest.unstable_mockModule('../../../src/github.mjs', () => ({ default: GitHub }));
+jest.unstable_mockModule('../../../src/modes/depart/depart-deploy-train.mjs', () => ({ default: DepartDeployTrain }));
 
-const { default: runDepartDeployTrain } = await import('../../src/depart/run-depart-deploy-train.mjs');
+const { default: runDepartDeployTrain } = await import('../../../src/modes/depart/run-depart-deploy-train.mjs');
 
 const inputs = {
     token: 'token',

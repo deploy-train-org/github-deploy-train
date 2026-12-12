@@ -1,10 +1,10 @@
 import * as core from '@actions/core';
 
 import getRequiredInput from './get-required-input.mjs';
-import runClearDeployTrainLabels from './clear/run-clear-deploy-train-labels.mjs';
-import runDecoupleDeployTrain from './decouple/run-decouple-deploy-train.mjs';
-import runDepartDeployTrain from './depart/run-depart-deploy-train.mjs';
-import runRecallDeployTrain from './recall/run-recall-deploy-train.mjs';
+import runClearDeployTrainLabels from './modes/clear/run-clear-deploy-train-labels.mjs';
+import runDecoupleDeployTrain from './modes/decouple/run-decouple-deploy-train.mjs';
+import runDepartDeployTrain from './modes/depart/run-depart-deploy-train.mjs';
+import runRecallDeployTrain from './modes/recall/run-recall-deploy-train.mjs';
 
 /**
  * Runs the mode given by the input.

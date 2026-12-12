@@ -1,5 +1,5 @@
-import BoardDeployTrain from '../board-deploy-train.mjs';
-import sleep from '../sleep.mjs';
+import BoardDeployTrain from '../../board-deploy-train.mjs';
+import sleep from '../../sleep.mjs';
 
 /**
  * Boards the eligible PRs on a train and departs.
