@@ -85,7 +85,7 @@ it('waits and polls again until the maximum is reached', async () => {
     github.searchPullRequests
         .mockResolvedValueOnce([pullRequest(1), pullRequest(2)])
         .mockResolvedValueOnce([pullRequest(1), pullRequest(2), pullRequest(3)]);
-    github.openPullRequest.mockResolvedValue({ getNodeId: () => 'train-node', getUrl: () => 'url' });
+    github.openPullRequest.mockResolvedValue(pullRequest(99));
 
     const departDeployTrain = new DepartDeployTrain({ ...baseOptions, maxWaitMinutes: 5, log });
 

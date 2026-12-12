@@ -3,7 +3,7 @@ import { jest } from '@jest/globals';
 import BoardDeployTrain from '../src/board-deploy-train.mjs';
 import PullRequest from '../src/pull-request.mjs';
 
-function pullRequest(number) {
+function pullRequest(number, overrides = {}) {
     return new PullRequest({
         nodeId: `node-${number}`,
         number,
@@ -13,6 +13,7 @@ function pullRequest(number) {
         branch: `branch-${number}`,
         mergeable: true,
         hasAutoMerge: false,
+        ...overrides,
     });
 }
 
@@ -21,6 +22,7 @@ const github = {
     deleteBranch: jest.fn(),
     enableAutoMergePullRequest: jest.fn(),
     openPullRequest: jest.fn(),
+    closeOpenPullRequests: jest.fn(),
     addLabelToPullRequest: jest.fn(),
     removeLabelFromPullRequest: jest.fn(),
 };
@@ -211,6 +213,31 @@ describe('merge conflicts', () => {
         const boardDeployTrain = new BoardDeployTrain({ ...options, log });
 
         await expect(boardDeployTrain.board([pullRequest(1), pullRequest(2)])).rejects.toBe(error);
+    });
+});
+
+describe('train that conflicts right after opening', () => {
+    it('recalls the train and boards the PRs again on a new one', async () => {
+        const pullRequests = [pullRequest(1), pullRequest(2)];
+        github.openPullRequest
+            .mockResolvedValueOnce(pullRequest(98, { mergeable: false }))
+            .mockResolvedValueOnce(pullRequest(99));
+
+        const boardDeployTrain = new BoardDeployTrain({ ...options, log });
+
+        const result = await boardDeployTrain.board(pullRequests);
+
+        expect(github.closeOpenPullRequests).toHaveBeenCalledWith({
+            branch: trainBranch,
+            comment: 'This deploy train conflicts with the base branch, so it was recalled.',
+        });
+        expect(github.deleteBranch).toHaveBeenCalledWith(trainBranch);
+        expect(github.createMergedBranch).toHaveBeenCalledTimes(2);
+        expect(github.enableAutoMergePullRequest).toHaveBeenCalledTimes(1);
+        expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith('node-99');
+        expect(addedLabels()).toEqual([[1, 'On Deploy Train'], [2, 'On Deploy Train']]);
+        expect(result.pullRequestUrl).toBe('https://example.com/99');
+        expect(log).toHaveBeenCalledWith(`Recalled ${trainBranch} right after opening, it conflicts with main`);
     });
 });
 

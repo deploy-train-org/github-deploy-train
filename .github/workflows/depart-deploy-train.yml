@@ -61,10 +61,3 @@ jobs:
           pull-request-title: ${{ inputs.pull-request-title }}
           max-pull-requests: ${{ inputs.max-pull-requests }}
           max-wait-minutes: ${{ inputs.max-wait-minutes }}
-
-      - name: Recall Conflicting Trains
-        uses: ./.github/actions/deploy-train
-        with:
-          mode: recall
-          token: ${{ secrets.token }}
-          base-branch: ${{ inputs.base-branch }}

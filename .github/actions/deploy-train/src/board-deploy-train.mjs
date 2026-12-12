@@ -127,6 +127,12 @@ export default class BoardDeployTrain {
             pullRequests: mergedPullRequests,
         });
 
+        if (openedPullRequest.hasConflict()) {
+            await this.#recallConflictingTrain(branch);
+
+            return this.board(pullRequests);
+        }
+
         await this.#github.enableAutoMergePullRequest(openedPullRequest.getNodeId());
 
         await this.#labelBoardedPullRequests(mergedPullRequests);
@@ -157,6 +163,24 @@ export default class BoardDeployTrain {
                 label: BoardDeployTrain.boardedLabel,
             });
         }
+    }
+
+    /**
+     * Closes the PR of a train that conflicts with the base branch right after it opened and deletes its branch.
+     * The base branch moved while the train was being built, so the PRs board again on a new train.
+     *
+     * @param {string} branch Branch of the train.
+     * @returns {Promise<void>}
+     */
+    async #recallConflictingTrain(branch) {
+        await this.#github.closeOpenPullRequests({
+            branch,
+            comment: 'This deploy train conflicts with the base branch, so it was recalled.',
+        });
+
+        await this.#github.deleteBranch(branch);
+
+        this.#log(`Recalled ${branch} right after opening, it conflicts with ${this.#baseBranch}`);
     }
 
     /**

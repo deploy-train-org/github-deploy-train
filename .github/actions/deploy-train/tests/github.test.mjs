@@ -214,6 +214,7 @@ describe('createMergedBranch', () => {
 describe('openPullRequest', () => {
     it('creates the PR and returns it normalized', async () => {
         octokit.rest.pulls.create.mockResolvedValue({ data: rawPullRequest(9) });
+        octokit.rest.pulls.get.mockResolvedValue({ data: rawPullRequest(9) });
 
         const result = await gitHub.openPullRequest({
             head: 'train',
@@ -230,6 +231,7 @@ describe('openPullRequest', () => {
             title: 'Train',
             body: 'Body',
         });
+        expect(octokit.rest.pulls.get).toHaveBeenCalledWith(expect.objectContaining({ pull_number: 9 }));
         expect(result.getNodeId()).toBe('node-9');
     });
 });
