@@ -13,7 +13,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  main-deploy:
+    name: Main Deploy
     permissions:
       contents: read
     uses: ./.github/workflows/deploy.yml

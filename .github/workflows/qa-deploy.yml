@@ -13,7 +13,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  qa-deploy:
+    name: QA Deploy
     permissions:
       contents: read
     uses: ./.github/workflows/deploy.yml

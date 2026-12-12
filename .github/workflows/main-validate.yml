@@ -13,13 +13,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  validate:
+  main-validate:
+    name: Main Validate
     permissions:
       contents: read
     uses: ./.github/workflows/validate.yml
 
-  decouple-deploy-train:
-    needs: validate
+  main-decouple-deploy-train:
+    name: Main Decouple Deploy Train
+    needs: main-validate
     if: failure() && startsWith(github.head_ref, 'deploy-train-to-')
     permissions:
       contents: write
