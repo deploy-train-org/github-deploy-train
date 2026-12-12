@@ -45,6 +45,7 @@ beforeEach(() => {
     }));
     log = jest.fn();
     github.openPullRequest.mockResolvedValue(pullRequest(99));
+    github.closeOpenPullRequests.mockResolvedValue([]);
 });
 
 it('splits the PRs found in the merge commits into the decouple factor number of trains', async () => {
@@ -69,6 +70,30 @@ it('splits the PRs found in the merge commits into the decouple factor number of
     const titles = github.openPullRequest.mock.calls.map(([call]) => call.pullRequestTitle);
     expect(titles).toEqual(['Train title (1/2)', 'Train title (2/2)']);
     expect(log).toHaveBeenCalledWith('Decoupling deploy-train-to-main/prs-1-2-3-4-5');
+});
+
+it('points the body of each new train to the failed train', async () => {
+    github.listMergedPullRequests.mockResolvedValue([1, 2, 3, 4].map(pullRequest));
+    github.closeOpenPullRequests.mockResolvedValue([7]);
+    const decoupleDeployTrain = new DecoupleDeployTrain({ ...options, log });
+
+    await decoupleDeployTrain.decouple();
+
+    const bodies = github.openPullRequest.mock.calls.map(([call]) => call.pullRequestBody);
+    expect(bodies).toEqual([
+        'Decoupled from #7\n\n- #1 Title 1\n- #2 Title 2',
+        'Decoupled from #7\n\n- #3 Title 3\n- #4 Title 4',
+    ]);
+});
+
+it('leaves the pointer out when the failed train had no open PR', async () => {
+    github.listMergedPullRequests.mockResolvedValue([1, 2, 3, 4].map(pullRequest));
+    const decoupleDeployTrain = new DecoupleDeployTrain({ ...options, log });
+
+    await decoupleDeployTrain.decouple();
+
+    const bodies = github.openPullRequest.mock.calls.map(([call]) => call.pullRequestBody);
+    expect(bodies[0]).toBe('- #1 Title 1\n- #2 Title 2');
 });
 
 it('never makes more groups than PRs', async () => {

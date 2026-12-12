@@ -329,7 +329,7 @@ export default class GitHub {
      * @param {object} options
      * @param {string} options.branch Head branch name.
      * @param {string} options.comment Comment left on each PR.
-     * @returns {Promise<void>}
+     * @returns {Promise<number[]>} Numbers of the PRs that were closed.
      */
     async closeOpenPullRequests({
         branch,
@@ -345,6 +345,8 @@ export default class GitHub {
 
             await this.#closePullRequest(pullRequest.number);
         }
+
+        return openPullRequests.map(pullRequest => pullRequest.number);
     }
 
     /**

@@ -228,6 +228,7 @@ export default class DepartDeployTrain {
             github: this.#github,
             baseBranch: this.#baseBranch,
             pullRequestTitle: this.#pullRequestTitle,
+            pullRequestHeader: null,
             log: this.#log,
         });
     }

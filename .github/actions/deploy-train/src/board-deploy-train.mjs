@@ -40,6 +40,13 @@ export default class BoardDeployTrain {
     #pullRequestTitle;
 
     /**
+     * Line that opens the body of the train PR, or null for none.
+     *
+     * @type {string | null}
+     */
+    #pullRequestHeader;
+
+    /**
      * Logs a message.
      *
      * @type {(message: string) => void}
@@ -53,6 +60,7 @@ export default class BoardDeployTrain {
      * @param {GitHub} options.github GitHub API client.
      * @param {string} options.baseBranch Base branch of the PRs.
      * @param {string} options.pullRequestTitle Title of the train PR.
+     * @param {string | null} options.pullRequestHeader Line that opens the body of the train PR, or null for none.
      * @param {(message: string) => void} options.log Logs a message.
      * @throws {TypeError} When the base branch or the title is blank.
      */
@@ -60,6 +68,7 @@ export default class BoardDeployTrain {
         github,
         baseBranch,
         pullRequestTitle,
+        pullRequestHeader,
         log,
     }) {
         if (!baseBranch) {
@@ -73,6 +82,7 @@ export default class BoardDeployTrain {
         this.#github = github;
         this.#baseBranch = baseBranch;
         this.#pullRequestTitle = pullRequestTitle;
+        this.#pullRequestHeader = pullRequestHeader;
         this.#log = log;
     }
 
@@ -204,9 +214,13 @@ export default class BoardDeployTrain {
         branch,
         pullRequests,
     }) {
-        const pullRequestBody = pullRequests
+        const pullRequestList = pullRequests
             .map(pullRequest => `- #${pullRequest.getNumber()} ${pullRequest.getTitle()}`)
             .join('\n');
+
+        const pullRequestBody = this.#pullRequestHeader === null
+            ? pullRequestList
+            : `${this.#pullRequestHeader}\n\n${pullRequestList}`;
 
         return this.#github.openPullRequest({
             head: branch,

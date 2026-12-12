@@ -29,6 +29,7 @@ const options = {
     github,
     baseBranch: 'main',
     pullRequestTitle: 'Train',
+    pullRequestHeader: null,
 };
 
 let log;
@@ -91,6 +92,18 @@ it('creates the train branch and PR for several PRs', async () => {
     expect(addedLabels()).toEqual([[1, 'On Deploy Train'], [2, 'On Deploy Train'], [3, 'On Deploy Train']]);
     expect(log).toHaveBeenCalledWith(`Branch ${trainBranch} created with 3 PRs`);
     expect(log).toHaveBeenCalledWith('PR opened: https://example.com/99');
+});
+
+it('opens the body of the train PR with the header', async () => {
+    github.openPullRequest.mockResolvedValue(pullRequest(99));
+
+    const boardDeployTrain = new BoardDeployTrain({ ...options, pullRequestHeader: 'Decoupled from #7', log });
+
+    await boardDeployTrain.board([pullRequest(1), pullRequest(2)]);
+
+    expect(github.openPullRequest).toHaveBeenCalledWith(expect.objectContaining({
+        pullRequestBody: 'Decoupled from #7\n\n- #1 Title 1\n- #2 Title 2',
+    }));
 });
 
 it.each([
