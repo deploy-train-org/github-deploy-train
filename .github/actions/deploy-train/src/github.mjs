@@ -254,7 +254,7 @@ export default class GitHub {
      * @returns {Promise<PullRequest>}
      */
     async findPullRequestByNumber(pullRequestNumber) {
-        const pullRequest = await this.#fetchPullRequestWithComputedMergeability({
+        const pullRequest = await this.#fetchPullRequest({
             number: pullRequestNumber,
             fetchNumber: 1,
         });
@@ -396,7 +396,7 @@ export default class GitHub {
      * @param {number} options.fetchNumber Ordinal of the fetch being made, starting at one.
      * @returns {Promise<object>} Raw pull request.
      */
-    async #fetchPullRequestWithComputedMergeability({
+    async #fetchPullRequest({
         number,
         fetchNumber,
     }) {
@@ -412,7 +412,7 @@ export default class GitHub {
 
         await this.#waitBeforeFetchingAgain(fetchNumber);
 
-        return this.#fetchPullRequestWithComputedMergeability({
+        return this.#fetchPullRequest({
             number,
             fetchNumber: fetchNumber + 1,
         });
