@@ -1,10 +1,6 @@
 
-import * as github from '@actions/github';
-
 import {
-    closeTrain,
     createMergedBranch,
-    getPullRequests,
     listEligiblePullRequests,
     enableAutoMergePullRequest,
     openPullRequest,
@@ -19,8 +15,6 @@ export default async function departDeployTrain({
     maxWaitMinutes,
     log,
 }) {
-
-
     const {
         pullRequests,
         reason,
