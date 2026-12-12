@@ -2,12 +2,18 @@
 
 # Shared helpers for the deploy train scenarios.
 # The scenarios create real branches and pull requests, so run them only against a test repository.
+# Run one scenario at a time, since they share the label and the trains of the repository.
+# Each scenario refuses to start while the repository has labeled PRs or open trains.
+# When a scenario ends, it closes the PRs and the trains it left open and deletes its branches.
 
 set -euo pipefail
 
 remote="origin"
 baseBranch="main"
 label="Ready To Deploy Train"
+boardedLabel="On Deploy Train"
+trainTitle="Deploy Train To Main"
+maxPullRequests=10
 departWorkflow="main-depart-deploy-train.yml"
 trainPrefix="deploy-train-to-$baseBranch/"
 pollSeconds=10
@@ -15,6 +21,7 @@ failureCount=0
 repoRoot=$(git rev-parse --show-toplevel)
 tempDir=""
 worktreeDir=""
+createdFile=""
 
 log()
 {
@@ -30,9 +37,78 @@ cleanup()
         git worktree remove --force "$worktreeDir" 2>/dev/null || true
     fi
 
+    closeScenarioPullRequests || true
+
     if [[ -n "$tempDir" ]]
     then
         rm -rf "$tempDir"
+    fi
+}
+
+# Closes the PRs of the scenario and the open trains that carry them, then deletes their branches.
+closeScenarioPullRequests()
+{
+    local number
+    local branch
+    local state
+    local trainNumber
+    local trainState
+    local trainBranch
+    local trainBody
+    local numbers=()
+
+    if [[ -z "$createdFile" || ! -f "$createdFile" ]]
+    then
+        return 0
+    fi
+
+    while read -r number branch
+    do
+        numbers+=("$number")
+    done < "$createdFile"
+
+    if (( ${#numbers[@]} == 0 ))
+    then
+        return 0
+    fi
+
+    while IFS=$'\t' read -r trainNumber trainState trainBranch trainBody
+    do
+        if [[ "$trainState" == "OPEN" ]] && bodyListsAny "$trainBody" "${numbers[@]}"
+        then
+            log "Closing train PR #$trainNumber"
+            gh pr close "$trainNumber" > /dev/null 2>&1 || true
+            git push --quiet "$remote" --delete "$trainBranch" > /dev/null 2>&1 || true
+        fi
+    done < <(listTrains)
+
+    while read -r number branch
+    do
+        state=$(gh pr view "$number" --json state --jq '.state' 2>/dev/null || echo "UNKNOWN")
+
+        if [[ "$state" == "OPEN" ]]
+        then
+            log "Closing PR #$number"
+            gh pr close "$number" > /dev/null 2>&1 || true
+        fi
+
+        git push --quiet "$remote" --delete "$branch" > /dev/null 2>&1 || true
+        git branch -D "$branch" > /dev/null 2>&1 || true
+    done < "$createdFile"
+}
+
+# Stops the scenario when PRs are labeled or trains are open, since they would board with the PRs of the scenario.
+requireQuietRepository()
+{
+    local busy
+
+    busy=$(gh pr list --state open --base "$baseBranch" --limit 100 --json number,headRefName,labels \
+        --jq "[.[] | select((.headRefName | startswith(\"$trainPrefix\")) or (.labels | map(.name) | any(. == \"$label\" or . == \"$boardedLabel\")))] | map(.number | tostring) | join(\" \")")
+
+    if [[ -n "$busy" ]]
+    then
+        echo "The repository is not quiet. Open PRs with the deploy train labels or train branches: $busy" >&2
+        exit 1
     fi
 }
 
@@ -40,8 +116,11 @@ prepareWorktree()
 {
     tempDir=$(mktemp -d)
     worktreeDir="$tempDir/worktree"
+    createdFile="$tempDir/created"
 
     trap cleanup EXIT
+
+    requireQuietRepository
 
     git fetch --quiet "$remote" "$baseBranch"
     git worktree add --quiet --detach "$worktreeDir" "$remote/$baseBranch"
@@ -54,6 +133,7 @@ newRandomId()
 }
 
 # Creates a branch from the base branch with one file, opens a PR and prints its number.
+# Records the number and the branch, so that the cleanup can close them.
 createPullRequest()
 {
     local filePath="$1"
@@ -61,6 +141,7 @@ createPullRequest()
     local randomId
     local branch
     local url
+    local number
 
     randomId=$(newRandomId)
     branch="test/scenario-$randomId"
@@ -83,7 +164,11 @@ createPullRequest()
         --title "test: scenario $randomId" \
         --body "Automated PR created by a test scenario.")
 
-    echo "${url##*/}"
+    number="${url##*/}"
+
+    echo "$number $branch" >> "$createdFile"
+
+    echo "$number"
 }
 
 labelPullRequest()
@@ -93,35 +178,183 @@ labelPullRequest()
     gh pr edit "$1" --add-label "$label" > /dev/null
 }
 
-# Prints the branch of the newest train whose PR body lists every given PR number, and fails when there is none.
-trainBranchListing()
+# Labels the PRs at the same time, so that a single depart run picks them all up.
+labelPullRequests()
 {
+    local number
+    local processId
+    local processIds=()
+
+    for number in "$@"
+    do
+        labelPullRequest "$number" &
+        processIds+=("$!")
+    done
+
+    for processId in "${processIds[@]}"
+    do
+        wait "$processId"
+    done
+}
+
+# Prints one line per train PR, newest first, with its number, state, branch and body on a single line.
+listTrains()
+{
+    gh pr list --state all --limit 100 --json number,state,headRefName,body \
+        --jq ".[] | select(.headRefName | startswith(\"$trainPrefix\")) | [.number, .state, .headRefName, (.body | split(\"\\n\") | join(\" \"))] | @tsv"
+}
+
+# Succeeds when the body of a train PR lists every given PR number.
+bodyListsAll()
+{
+    local body="$1"
+    local number
+
+    shift
+
+    for number in "$@"
+    do
+        if [[ "$body" != *"- #$number "* ]]
+        then
+            return 1
+        fi
+    done
+}
+
+# Succeeds when the body of a train PR lists at least one of the given PR numbers.
+bodyListsAny()
+{
+    local body="$1"
+    local number
+
+    shift
+
+    for number in "$@"
+    do
+        if [[ "$body" == *"- #$number "* ]]
+        then
+            return 0
+        fi
+    done
+
+    return 1
+}
+
+# Prints how many PRs the body of a train PR lists.
+bodySize()
+{
+    awk '{ print gsub(/- #[0-9]+ /, "&") }' <<< "$1"
+}
+
+# Prints the branch of the newest train in the given state whose PR body lists every given PR number, and fails when there is none.
+# A blank state matches any state.
+trainBranchListingInState()
+{
+    local wantedState="$1"
+    local number
+    local state
     local branch
     local body
-    local number
-    local listsAll
 
-    while IFS=$'\t' read -r branch body
+    shift
+
+    while IFS=$'\t' read -r number state branch body
     do
-        listsAll=true
+        if [[ -n "$wantedState" && "$state" != "$wantedState" ]]
+        then
+            continue
+        fi
 
-        for number in "$@"
-        do
-            if [[ "$body" != *"#$number "* ]]
-            then
-                listsAll=false
-            fi
-        done
-
-        if [[ "$listsAll" == true ]]
+        if bodyListsAll "$body" "$@"
         then
             echo "$branch"
             return 0
         fi
-    done < <(gh pr list --state all --limit 100 --json headRefName,body \
-        --jq ".[] | select(.headRefName | startswith(\"$trainPrefix\")) | [.headRefName, (.body | split(\"\\n\") | join(\" \"))] | @tsv")
+    done < <(listTrains)
 
     return 1
+}
+
+# Prints the branch of the newest train whose PR body lists every given PR number, and fails when there is none.
+trainBranchListing()
+{
+    trainBranchListingInState "" "$@"
+}
+
+# Prints how many trains list at least one of the given PR numbers.
+countTrainsListingAny()
+{
+    local count=0
+    local number
+    local state
+    local branch
+    local body
+
+    while IFS=$'\t' read -r number state branch body
+    do
+        if bodyListsAny "$body" "$@"
+        then
+            count=$(( count + 1 ))
+        fi
+    done < <(listTrains)
+
+    echo "$count"
+}
+
+# Prints how many trains that list at least one of the given PR numbers carry more PRs than the limit.
+oversizedTrainCount()
+{
+    local limit="$1"
+    local count=0
+    local number
+    local state
+    local branch
+    local body
+
+    shift
+
+    while IFS=$'\t' read -r number state branch body
+    do
+        if bodyListsAny "$body" "$@" && (( $(bodySize "$body") > limit ))
+        then
+            count=$(( count + 1 ))
+        fi
+    done < <(listTrains)
+
+    echo "$count"
+}
+
+# Prints the number of the PR of a train branch.
+trainPullRequestNumber()
+{
+    gh pr list --head "$1" --state all --json number --jq '.[0].number'
+}
+
+# Prints how many PRs the train of the branch carries.
+trainSize()
+{
+    local body
+
+    body=$(gh pr list --head "$1" --state all --json body --jq '.[0].body | split("\n") | join(" ")')
+
+    bodySize "$body"
+}
+
+# Succeeds when the train of the branch carries exactly the given number of PRs.
+trainHasSize()
+{
+    [[ "$(trainSize "$1")" == "$2" ]]
+}
+
+# Prints a field of a PR, such as state, title or baseRefName.
+pullRequestField()
+{
+    gh pr view "$1" --json "$2" --jq ".$2"
+}
+
+pullRequestState()
+{
+    pullRequestField "$1" state
 }
 
 # Succeeds when auto merge is enabled on the PR, or when it already merged the PR and the request is gone.
@@ -130,9 +363,71 @@ hasAutoMerge()
     [[ "$(gh pr view "$1" --json autoMergeRequest,state --jq '(.autoMergeRequest != null) or (.state == "MERGED")')" == "true" ]]
 }
 
-isPullRequestState()
+hasLabel()
 {
-    [[ "$(gh pr view "$1" --json state --jq '.state')" == "$2" ]]
+    [[ "$(gh pr view "$1" --json labels --jq ".labels | map(.name) | any(. == \"$2\")")" == "true" ]]
+}
+
+lacksLabel()
+{
+    ! hasLabel "$@"
+}
+
+# Succeeds when the PR is on a train or has auto merge on its own.
+isBoarded()
+{
+    hasLabel "$1" "$boardedLabel" || hasAutoMerge "$1"
+}
+
+# Prints the first given PR that is boarded, and fails when none is.
+firstBoarded()
+{
+    local number
+
+    for number in "$@"
+    do
+        if isBoarded "$number"
+        then
+            echo "$number"
+            return 0
+        fi
+    done
+
+    return 1
+}
+
+# Prints the first given PR that is not boarded, and fails when all are.
+firstNotBoarded()
+{
+    local number
+
+    for number in "$@"
+    do
+        if ! isBoarded "$number"
+        then
+            echo "$number"
+            return 0
+        fi
+    done
+
+    return 1
+}
+
+# Prints how many of the given PRs are boarded.
+boardedCount()
+{
+    local count=0
+    local number
+
+    for number in "$@"
+    do
+        if isBoarded "$number"
+        then
+            count=$(( count + 1 ))
+        fi
+    done
+
+    echo "$count"
 }
 
 remoteBranchExists()
@@ -140,10 +435,21 @@ remoteBranchExists()
     git ls-remote --exit-code --heads "$remote" "$1" > /dev/null
 }
 
+isBranchGone()
+{
+    ! remoteBranchExists "$1"
+}
+
 # Succeeds when GitHub has finished computing that the PR can be merged.
 isMergeable()
 {
     [[ "$(gh pr view "$1" --json mergeable --jq '.mergeable')" == "MERGEABLE" ]]
+}
+
+# Succeeds when GitHub has finished computing that the PR conflicts with the base branch.
+isConflicting()
+{
+    [[ "$(gh pr view "$1" --json mergeable --jq '.mergeable')" == "CONFLICTING" ]]
 }
 
 # Prints the result of a jq expression over the depart runs of a PR created since the given time.
@@ -205,10 +511,12 @@ anyDepartRunFailed()
 trainListsPullRequest()
 {
     local trainNumber
+    local body
 
-    trainNumber=$(gh pr list --head "$1" --state all --json number --jq '.[0].number')
+    trainNumber=$(trainPullRequestNumber "$1")
+    body=$(gh pr view "$trainNumber" --json body --jq '.body | split("\n") | join(" ")')
 
-    gh pr view "$trainNumber" --json body --jq '.body' | grep -q "#$2 "
+    bodyListsAll "$body" "$2"
 }
 
 # Succeeds when the branch has exactly the given number of merge commits beyond the base branch.
@@ -224,6 +532,7 @@ hasMergeCommits()
 }
 
 # Waits until the command succeeds and records the result.
+# A timeout of zero checks only once.
 expect()
 {
     local description="$1"
@@ -248,6 +557,43 @@ expect()
     done
 
     echo "PASS: $description"
+}
+
+# Waits until the command prints the expected output and records the result.
+# A failure shows the last output, which tells what the state was instead of the expected one.
+# A timeout of zero checks only once.
+expectOutput()
+{
+    local description="$1"
+    local timeout="$2"
+    local expected="$3"
+    local elapsed=0
+    local actual
+
+    shift 3
+
+    log "Waiting up to ${timeout}s: $description"
+
+    while true
+    do
+        actual=$("$@" 2>/dev/null || true)
+
+        if [[ "$actual" == "$expected" ]]
+        then
+            echo "PASS: $description"
+            return 0
+        fi
+
+        if (( elapsed >= timeout ))
+        then
+            echo "FAIL: $description (expected '$expected', got '$actual')"
+            failureCount=$(( failureCount + 1 ))
+            return 0
+        fi
+
+        sleep "$pollSeconds"
+        elapsed=$(( elapsed + pollSeconds ))
+    done
 }
 
 # Records a failure if the command succeeds right now.
@@ -283,6 +629,15 @@ waitUntilMergeable()
 sinceNow()
 {
     date -u -v-5S +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '5 seconds ago' +%Y-%m-%dT%H:%M:%SZ
+}
+
+# Ends the scenario when an expectation failed, for the steps that need the earlier ones to hold.
+stopIfFailed()
+{
+    if (( failureCount > 0 ))
+    then
+        finish
+    fi
 }
 
 finish()
