@@ -17,3 +17,25 @@ jobs:
       base-branch: ${{ github.ref_name }}
     secrets:
       token: ${{ secrets.DEPLOY_TRAIN_TOKEN }}
+
+  main-depart-deploy-train:
+    name: Main Depart Deploy Train
+    needs: recall-deploy-train
+    if: github.ref_name == 'main'
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
+    uses: ./.github/workflows/main-depart-deploy-train.yml
+    secrets: inherit
+
+  qa-depart-deploy-train:
+    name: QA Depart Deploy Train
+    needs: recall-deploy-train
+    if: github.ref_name == 'qa'
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
+    uses: ./.github/workflows/qa-depart-deploy-train.yml
+    secrets: inherit
