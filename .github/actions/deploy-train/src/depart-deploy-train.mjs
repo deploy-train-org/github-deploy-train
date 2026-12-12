@@ -151,17 +151,10 @@ export default class DepartDeployTrain {
 
         this.#log(`Departing, ${reason}`);
 
-        const boardDeployTrain = new BoardDeployTrain({
-            github: this.#github,
-            baseBranch: this.#baseBranch,
-            pullRequestTitle: this.#pullRequestTitle,
-            log: this.#log,
-        });
-
         const {
             branch,
             pullRequestUrl,
-        } = await boardDeployTrain.board(pullRequests);
+        } = await this.#createBoardDeployTrain().board(pullRequests);
 
         return {
             pullRequests,
@@ -267,5 +260,19 @@ export default class DepartDeployTrain {
      */
     async #waitForNextPoll() {
         await sleep(this.#pollIntervalMilliseconds);
+    }
+
+    /**
+     * Creates the boarding of the train PR.
+     *
+     * @returns {BoardDeployTrain}
+     */
+    #createBoardDeployTrain() {
+        return new BoardDeployTrain({
+            github: this.#github,
+            baseBranch: this.#baseBranch,
+            pullRequestTitle: this.#pullRequestTitle,
+            log: this.#log,
+        });
     }
 }
