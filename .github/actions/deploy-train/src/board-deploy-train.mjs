@@ -123,7 +123,11 @@ export default class BoardDeployTrain {
         }
 
         if (pullRequests.length === 1) {
-            await this.#boardAlone(pullRequests[0]);
+            const [singlePullRequest] = pullRequests;
+
+            this.#log(`Boarding #${singlePullRequest.getNumber()} alone`);
+
+            await this.#github.enableAutoMergePullRequest(singlePullRequest.getNodeId());
 
             return;
         }
@@ -167,7 +171,11 @@ export default class BoardDeployTrain {
                     return;
                 }
 
-                await this.#boardAlone(mergedPullRequests[0]);
+                const [remainingPullRequest] = mergedPullRequests;
+
+                this.#log(`Boarding #${remainingPullRequest.getNumber()} alone`);
+
+                await this.#github.enableAutoMergePullRequest(remainingPullRequest.getNodeId());
 
                 return;
             }
@@ -230,18 +238,6 @@ export default class BoardDeployTrain {
                 label: BoardDeployTrain.boardedLabel,
             });
         }
-    }
-
-    /**
-     * Enables auto merge directly on a PR that has no other PR to share a train with.
-     *
-     * @param {PullRequest} pullRequest PR to board.
-     * @returns {Promise<void>}
-     */
-    async #boardAlone(pullRequest) {
-        this.#log(`Boarding #${pullRequest.getNumber()} alone`);
-
-        await this.#github.enableAutoMergePullRequest(pullRequest.getNodeId());
     }
 
     /**
