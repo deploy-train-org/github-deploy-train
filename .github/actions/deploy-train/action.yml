@@ -27,7 +27,7 @@ inputs:
     required: false
     default: '0'
   failed-train-branch:
-    description: Branch of the train whose validate failed, used by decouple
+    description: Branch of the train that failed, used by decouple, blank to decouple the open trains whose checks failed
     required: false
     default: ''
   decouple-factor:

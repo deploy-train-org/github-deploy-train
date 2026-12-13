@@ -4,9 +4,10 @@ on:
   workflow_call:
     inputs:
       failed-train-branch:
-        description: Branch of the train whose validate failed
+        description: Branch of the train that failed, blank to decouple the open trains whose checks failed
         type: string
-        required: true
+        required: false
+        default: ''
       base-branch:
         description: Base branch of the PRs opened for the new trains
         type: string

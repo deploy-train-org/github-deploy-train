@@ -3,6 +3,7 @@ import { jest } from '@jest/globals';
 const octokit = {
     rest: {
         search: { issuesAndPullRequests: jest.fn() },
+        checks: { listForRef: jest.fn() },
         pulls: {
             get: jest.fn(),
             create: jest.fn(),
@@ -120,6 +121,35 @@ describe('listOpenPullRequests', () => {
             per_page: 100,
         });
         expect(result.map(pullRequest => pullRequest.getNumber())).toEqual([4, 5]);
+    });
+});
+
+describe('hasFailedCheck', () => {
+    it.each([
+        ['failure', true],
+        ['timed_out', true],
+        ['success', false],
+        ['cancelled', false],
+        [null, false],
+    ])('tells whether a check run that concluded %p makes it failed: %p', async (conclusion, expected) => {
+        octokit.rest.checks.listForRef.mockResolvedValue({
+            data: {
+                check_runs: [
+                    { conclusion: 'success' },
+                    { conclusion },
+                ],
+            },
+        });
+
+        const result = await gitHub.hasFailedCheck('sha-1');
+
+        expect(result).toBe(expected);
+        expect(octokit.rest.checks.listForRef).toHaveBeenCalledWith({
+            owner: 'octo',
+            repo: 'train',
+            ref: 'sha-1',
+            per_page: 100,
+        });
     });
 });
 

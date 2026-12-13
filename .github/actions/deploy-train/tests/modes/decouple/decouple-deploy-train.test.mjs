@@ -18,6 +18,8 @@ function pullRequest(number) {
 
 const github = {
     listMergedPullRequests: jest.fn(),
+    listOpenPullRequests: jest.fn(),
+    hasFailedCheck: jest.fn(),
     closeOpenPullRequests: jest.fn(),
     deleteBranch: jest.fn(),
     getBranchSha: jest.fn(),
@@ -128,6 +130,61 @@ it('fails when there are no merged PRs', async () => {
     await expect(decoupleDeployTrain.decouple())
         .rejects.toThrow('No merged pull requests found on deploy-train-to-main/prs-1-2-3-4-5');
     expect(github.closeOpenPullRequests).not.toHaveBeenCalled();
+});
+
+describe('without a failed train branch', () => {
+    const trainOptions = {
+        ...options,
+        failedTrainBranch: null,
+    };
+
+    function trainPullRequest(number, branch) {
+        return new PullRequest({
+            nodeId: `node-${number}`,
+            number,
+            title: `Title ${number}`,
+            url: `https://example.com/${number}`,
+            sha: `sha-${number}`,
+            branch,
+            mergeable: true,
+            hasAutoMerge: true,
+        });
+    }
+
+    it('decouples every open train whose checks failed and keeps the others', async () => {
+        github.listOpenPullRequests.mockResolvedValue([
+            trainPullRequest(10, 'deploy-train-to-main/prs-1-2'),
+            trainPullRequest(11, 'deploy-train-to-main/prs-3-4'),
+            trainPullRequest(12, 'feature'),
+            trainPullRequest(13, 'deploy-train-to-qa/prs-5-6'),
+        ]);
+        github.hasFailedCheck.mockImplementation(async sha => sha === 'sha-11');
+        github.listMergedPullRequests.mockResolvedValue([3, 4].map(pullRequest));
+        const decoupleDeployTrain = new DecoupleDeployTrain({ ...trainOptions, log });
+
+        await decoupleDeployTrain.decouple();
+
+        expect(github.listOpenPullRequests).toHaveBeenCalledWith('main');
+        expect(github.listMergedPullRequests).toHaveBeenCalledTimes(1);
+        expect(github.listMergedPullRequests).toHaveBeenCalledWith({
+            baseBranch: 'main',
+            headBranch: 'deploy-train-to-main/prs-3-4',
+        });
+        expect(github.deleteBranch).toHaveBeenCalledWith('deploy-train-to-main/prs-3-4');
+        expect(github.hasFailedCheck).not.toHaveBeenCalledWith('sha-12');
+        expect(github.hasFailedCheck).not.toHaveBeenCalledWith('sha-13');
+    });
+
+    it('does nothing when no open train has failed checks', async () => {
+        github.listOpenPullRequests.mockResolvedValue([trainPullRequest(10, 'deploy-train-to-main/prs-1-2')]);
+        github.hasFailedCheck.mockResolvedValue(false);
+        const decoupleDeployTrain = new DecoupleDeployTrain({ ...trainOptions, log });
+
+        await decoupleDeployTrain.decouple();
+
+        expect(github.listMergedPullRequests).not.toHaveBeenCalled();
+        expect(log).toHaveBeenCalledWith('No open deploy train to main has failed checks, nothing to decouple');
+    });
 });
 
 it.each([

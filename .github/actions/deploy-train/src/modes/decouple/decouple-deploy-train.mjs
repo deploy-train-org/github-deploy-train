@@ -19,9 +19,9 @@ export default class DecoupleDeployTrain {
     #baseBranch;
 
     /**
-     * Branch of the failed train.
+     * Branch of the failed train, or null to look for the trains whose checks failed.
      *
-     * @type {string}
+     * @type {string | null}
      */
     #failedTrainBranch;
 
@@ -52,11 +52,11 @@ export default class DecoupleDeployTrain {
      * @param {object} options
      * @param {GitHub} options.github GitHub API client.
      * @param {string} options.baseBranch Base branch of the train.
-     * @param {string} options.failedTrainBranch Branch of the failed train.
+     * @param {string | null} options.failedTrainBranch Branch of the failed train, or null to look for the trains whose checks failed.
      * @param {string} options.pullRequestTitle Title of the PRs opened for the new trains, which get the position of the train as a suffix such as - 1 of 2.
      * @param {number} options.decoupleFactor Number of trains to split into.
      * @param {(message: string) => void} options.log Logs a message.
-     * @throws {TypeError} When a branch or the title is blank or the decouple factor is not an integer above one.
+     * @throws {TypeError} When a branch or the title is blank, the failed train branch being null aside, or the decouple factor is not an integer above one.
      */
     constructor({
         github,
@@ -70,7 +70,7 @@ export default class DecoupleDeployTrain {
             throw new TypeError('Base branch cannot be blank');
         }
 
-        if (!failedTrainBranch) {
+        if (failedTrainBranch === '') {
             throw new TypeError('Failed train branch cannot be blank');
         }
 
@@ -91,17 +91,68 @@ export default class DecoupleDeployTrain {
     }
 
     /**
-     * Finds the PRs merged into the failed train, closes it and boards them on smaller trains.
+     * Splits the failed train, or every open train of the base branch whose checks failed when no train is given.
      *
+     * @returns {Promise<void>}
+     * @throws {Error} When no merged PR is found on a train.
+     */
+    async decouple() {
+        if (this.#failedTrainBranch !== null) {
+            await this.#decoupleTrain(this.#failedTrainBranch);
+
+            return;
+        }
+
+        const failedTrainBranches = await this.#listFailedTrainBranches();
+
+        if (failedTrainBranches.length === 0) {
+            this.#log(`No open deploy train to ${this.#baseBranch} has failed checks, nothing to decouple`);
+
+            return;
+        }
+
+        for (const failedTrainBranch of failedTrainBranches) {
+            await this.#decoupleTrain(failedTrainBranch);
+        }
+    }
+
+    /**
+     * Lists the branches of the open trains of the base branch whose checks failed.
+     *
+     * @returns {Promise<string[]>}
+     */
+    async #listFailedTrainBranches() {
+        const pullRequests = await this.#github.listOpenPullRequests(this.#baseBranch);
+
+        const failedTrainBranches = [];
+
+        for (const pullRequest of pullRequests) {
+            const isTrain = BoardDeployTrain.isTrainBranch({
+                branch: pullRequest.getBranch(),
+                baseBranch: this.#baseBranch,
+            });
+
+            if (isTrain && await this.#github.hasFailedCheck(pullRequest.getSha())) {
+                failedTrainBranches.push(pullRequest.getBranch());
+            }
+        }
+
+        return failedTrainBranches;
+    }
+
+    /**
+     * Finds the PRs merged into a failed train, closes it and boards them on smaller trains.
+     *
+     * @param {string} failedTrainBranch Branch of the failed train.
      * @returns {Promise<void>}
      * @throws {Error} When no merged PR is found.
      */
-    async decouple() {
-        const pullRequests = await this.#listMergedPullRequests();
+    async #decoupleTrain(failedTrainBranch) {
+        const pullRequests = await this.#listMergedPullRequests(failedTrainBranch);
 
-        const closedNumbers = await this.#closeFailedTrainPullRequests();
+        const closedNumbers = await this.#closeFailedTrainPullRequests(failedTrainBranch);
 
-        await this.#deleteFailedTrainBranch();
+        await this.#deleteFailedTrainBranch(failedTrainBranch);
 
         await BoardDeployTrain.unboard({
             github: this.#github,
@@ -109,6 +160,7 @@ export default class DecoupleDeployTrain {
         });
 
         await this.#boardGroups({
+            failedTrainBranch,
             pullRequests,
             closedNumbers,
         });
@@ -117,17 +169,18 @@ export default class DecoupleDeployTrain {
     /**
      * Lists the PRs merged into the failed train, in merge order.
      *
+     * @param {string} failedTrainBranch Branch of the failed train.
      * @returns {Promise<PullRequest[]>} At least one PR.
      * @throws {Error} When no merged PR is found.
      */
-    async #listMergedPullRequests() {
+    async #listMergedPullRequests(failedTrainBranch) {
         const pullRequests = await this.#github.listMergedPullRequests({
             baseBranch: this.#baseBranch,
-            headBranch: this.#failedTrainBranch,
+            headBranch: failedTrainBranch,
         });
 
         if (pullRequests.length === 0) {
-            throw new Error(`No merged pull requests found on ${this.#failedTrainBranch}`);
+            throw new Error(`No merged pull requests found on ${failedTrainBranch}`);
         }
 
         return pullRequests;
@@ -136,11 +189,12 @@ export default class DecoupleDeployTrain {
     /**
      * Comments on and closes the open PRs of the failed train.
      *
+     * @param {string} failedTrainBranch Branch of the failed train.
      * @returns {Promise<number[]>} Numbers of the PRs that were closed.
      */
-    async #closeFailedTrainPullRequests() {
+    async #closeFailedTrainPullRequests(failedTrainBranch) {
         return this.#github.closeOpenPullRequests({
-            branch: this.#failedTrainBranch,
+            branch: failedTrainBranch,
             comment: 'Validation failed, this deploy train was split into smaller trains.',
         });
     }
@@ -148,25 +202,28 @@ export default class DecoupleDeployTrain {
     /**
      * Deletes the branch of the failed train.
      *
+     * @param {string} failedTrainBranch Branch of the failed train.
      * @returns {Promise<void>}
      */
-    async #deleteFailedTrainBranch() {
-        await this.#github.deleteBranch(this.#failedTrainBranch);
+    async #deleteFailedTrainBranch(failedTrainBranch) {
+        await this.#github.deleteBranch(failedTrainBranch);
     }
 
     /**
      * Splits the PRs into groups and boards each group on its own train, whose body points to the failed train.
      *
      * @param {object} options
+     * @param {string} options.failedTrainBranch Branch of the failed train.
      * @param {PullRequest[]} options.pullRequests PRs to split and board.
      * @param {number[]} options.closedNumbers Numbers of the PRs of the failed train.
      * @returns {Promise<void>}
      */
     async #boardGroups({
+        failedTrainBranch,
         pullRequests,
         closedNumbers,
     }) {
-        this.#log(`Decoupling ${this.#failedTrainBranch}`);
+        this.#log(`Decoupling ${failedTrainBranch}`);
 
         const pullRequestHeader = closedNumbers.length === 0
             ? null
