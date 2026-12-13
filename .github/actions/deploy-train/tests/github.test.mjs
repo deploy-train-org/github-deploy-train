@@ -3,7 +3,6 @@ import { jest } from '@jest/globals';
 const octokit = {
     rest: {
         search: { issuesAndPullRequests: jest.fn() },
-        checks: { listForRef: jest.fn() },
         pulls: {
             get: jest.fn(),
             create: jest.fn(),
@@ -143,32 +142,55 @@ describe('listOpenPullRequests', () => {
     });
 });
 
-describe('hasFailedCheck', () => {
-    it.each([
-        ['failure', true],
-        ['timed_out', true],
-        ['success', false],
-        ['cancelled', false],
-        [null, false],
-    ])('tells whether a check run that concluded %p makes it failed: %p', async (conclusion, expected) => {
-        octokit.rest.checks.listForRef.mockResolvedValue({
-            data: {
-                check_runs: [
-                    { conclusion: 'success' },
-                    { conclusion },
+function rollup(...contexts) {
+    return {
+        node: {
+            commits: {
+                nodes: [
+                    {
+                        commit: {
+                            statusCheckRollup: {
+                                contexts: { nodes: contexts },
+                            },
+                        },
+                    },
                 ],
             },
-        });
+        },
+    };
+}
 
-        const result = await gitHub.hasFailedCheck('sha-1');
+describe('hasFailedRequiredCheck', () => {
+    it.each([
+        [{ conclusion: 'FAILURE', isRequired: true }, true],
+        [{ conclusion: 'TIMED_OUT', isRequired: true }, true],
+        [{ state: 'ERROR', isRequired: true }, true],
+        [{ state: 'FAILURE', isRequired: true }, true],
+        [{ conclusion: 'FAILURE', isRequired: false }, false],
+        [{ conclusion: 'SUCCESS', isRequired: true }, false],
+        [{ conclusion: 'CANCELLED', isRequired: true }, false],
+        [{ conclusion: null, isRequired: true }, false],
+        [{ state: 'PENDING', isRequired: true }, false],
+    ])('tells whether %p makes the train failed: %p', async (context, expected) => {
+        octokit.graphql.mockResolvedValue(rollup({ conclusion: 'SUCCESS', isRequired: true }, context));
+
+        const result = await gitHub.hasFailedRequiredCheck('node-1');
 
         expect(result).toBe(expected);
-        expect(octokit.rest.checks.listForRef).toHaveBeenCalledWith({
-            owner: 'octo',
-            repo: 'train',
-            ref: 'sha-1',
-            per_page: 100,
+        expect(octokit.graphql).toHaveBeenCalledWith(
+            expect.stringContaining('isRequired(pullRequestId: $pullRequestNodeId)'),
+            { pullRequestNodeId: 'node-1' },
+        );
+    });
+
+    it('has not failed when the commit has no checks', async () => {
+        octokit.graphql.mockResolvedValue({
+            node: { commits: { nodes: [{ commit: { statusCheckRollup: null } }] } },
         });
+
+        const result = await gitHub.hasFailedRequiredCheck('node-1');
+
+        expect(result).toBe(false);
     });
 });
 

@@ -19,7 +19,7 @@ function pullRequest(number) {
 const github = {
     listMergedPullRequests: jest.fn(),
     listOpenPullRequests: jest.fn(),
-    hasFailedCheck: jest.fn(),
+    hasFailedRequiredCheck: jest.fn(),
     isInMergeQueue: jest.fn(),
     closeOpenPullRequests: jest.fn(),
     deleteBranch: jest.fn(),
@@ -69,7 +69,7 @@ beforeEach(() => {
     github.openPullRequest.mockResolvedValue(pullRequest(99));
     github.closeOpenPullRequests.mockResolvedValue([]);
     github.listOpenPullRequests.mockResolvedValue([trainPullRequest(10, failedTrainBranch)]);
-    github.hasFailedCheck.mockResolvedValue(true);
+    github.hasFailedRequiredCheck.mockResolvedValue(true);
 });
 
 it('splits the PRs found in the merge commits into the decouple factor number of trains', async () => {
@@ -157,7 +157,7 @@ it('decouples every open train whose checks failed and keeps the others', async 
         trainPullRequest(12, 'feature'),
         trainPullRequest(13, 'deploy-train-to-qa/prs-5-6'),
     ]);
-    github.hasFailedCheck.mockImplementation(async sha => sha === 'sha-11');
+    github.hasFailedRequiredCheck.mockImplementation(async nodeId => nodeId === 'node-11');
     github.listMergedPullRequests.mockResolvedValue([3, 4].map(pullRequest));
     const decoupleDeployTrain = new DecoupleDeployTrain({ ...options, log });
 
@@ -170,8 +170,8 @@ it('decouples every open train whose checks failed and keeps the others', async 
         headBranch: 'deploy-train-to-main/prs-3-4',
     });
     expect(github.deleteBranch).toHaveBeenCalledWith('deploy-train-to-main/prs-3-4');
-    expect(github.hasFailedCheck).not.toHaveBeenCalledWith('sha-12');
-    expect(github.hasFailedCheck).not.toHaveBeenCalledWith('sha-13');
+    expect(github.hasFailedRequiredCheck).not.toHaveBeenCalledWith('node-12');
+    expect(github.hasFailedRequiredCheck).not.toHaveBeenCalledWith('node-13');
 });
 
 it.each([
@@ -190,7 +190,7 @@ it.each([
             hasAutoMerge,
         }),
     ]);
-    github.hasFailedCheck.mockResolvedValue(false);
+    github.hasFailedRequiredCheck.mockResolvedValue(false);
     github.isInMergeQueue.mockResolvedValue(isInMergeQueue);
     const decoupleDeployTrain = new DecoupleDeployTrain({ ...options, log });
 
@@ -212,7 +212,7 @@ it('decouples the train that passes its checks but has no auto merge and left th
             hasAutoMerge: false,
         }),
     ]);
-    github.hasFailedCheck.mockResolvedValue(false);
+    github.hasFailedRequiredCheck.mockResolvedValue(false);
     github.isInMergeQueue.mockResolvedValue(false);
     github.listMergedPullRequests.mockResolvedValue([1, 2].map(pullRequest));
     const decoupleDeployTrain = new DecoupleDeployTrain({ ...options, log });
@@ -225,7 +225,7 @@ it('decouples the train that passes its checks but has no auto merge and left th
 
 it('does nothing when no open train has failed', async () => {
     github.listOpenPullRequests.mockResolvedValue([trainPullRequest(10, 'deploy-train-to-main/prs-1-2')]);
-    github.hasFailedCheck.mockResolvedValue(false);
+    github.hasFailedRequiredCheck.mockResolvedValue(false);
     const decoupleDeployTrain = new DecoupleDeployTrain({ ...options, log });
 
     await decoupleDeployTrain.decouple();
