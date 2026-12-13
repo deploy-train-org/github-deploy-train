@@ -585,7 +585,7 @@ export default class GitHub {
         pullRequest,
     }) {
         try {
-            await this.#retrying(() => this.#octokit.rest.repos.merge({
+            await this.#attempt(() => this.#octokit.rest.repos.merge({
                 owner: this.#owner,
                 repo: this.#repo,
                 base: branch,
@@ -611,7 +611,7 @@ export default class GitHub {
      * @returns {Promise<T>} What the call returns.
      * @throws {Error} The error of the last try, or the first error that cannot pass.
      */
-    async #retrying(action) {
+    async #attempt(action) {
         for (let attemptNumber = 1; attemptNumber < this.#retryMaxAttempts; attemptNumber++) {
             try {
                 return await action();
