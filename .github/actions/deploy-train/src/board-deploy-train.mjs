@@ -247,32 +247,48 @@ export default class BoardDeployTrain {
 
         const branch = deployTrainBranch.getName();
 
-        const {
-            mergedPullRequests,
-            conflictingPullRequests,
-            failedMerges,
-        } = await this.#github.createMergedBranch({
-            baseBranch: this.#baseBranch,
+        const baseSha = await this.#github.getBranchSha(this.#baseBranch);
+
+        await this.#github.createBranch({
             branch,
-            pullRequests,
-            minimumPullRequests: this.#minimumPullRequests,
+            sha: baseSha,
         });
 
-        for (const conflictingPullRequest of conflictingPullRequests) {
-            this.#log(`Merge conflict on #${conflictingPullRequest.getNumber()}, skipping it`);
+        const mergedPullRequests = [];
+        const failedPullRequests = [];
+
+        for (const pullRequest of pullRequests) {
+            const mergeResult = await this.#github.mergeCommitIntoBranch({
+                branch,
+                sha: pullRequest.getSha(),
+                message: `Merge #${pullRequest.getNumber()} ${pullRequest.getTitle()}`,
+            });
+
+            if (mergeResult.merged) {
+                mergedPullRequests.push(pullRequest);
+
+                continue;
+            }
+
+            if (mergeResult.conflicts) {
+                this.#log(`Merge conflict on #${pullRequest.getNumber()}, skipping it`);
+
+                continue;
+            }
+
+            this.#log(`Could not merge #${pullRequest.getNumber()}, skipping it: ${mergeResult.error.message}`);
+
+            failedPullRequests.push(pullRequest);
         }
 
-        for (const {
-            pullRequest,
-            error,
-        } of failedMerges) {
-            this.#log(`Could not merge #${pullRequest.getNumber()}, skipping it: ${error.message}`);
+        if (mergedPullRequests.length < this.#minimumPullRequests) {
+            await this.#github.deleteBranch(branch);
         }
 
         return {
             branch,
             mergedPullRequests,
-            failedPullRequests: failedMerges.map(({ pullRequest }) => pullRequest),
+            failedPullRequests,
         };
     }
 

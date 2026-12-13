@@ -133,44 +133,88 @@ export default class GitHub {
     }
 
     /**
-     * Creates a branch from the base branch and merges every PR into it that does not conflict.
-     * Deletes the branch when fewer PRs than the minimum merged into it.
+     * Gets the commit a branch points to.
      *
-     * @param {object} options
-     * @param {string} options.baseBranch Branch the new branch starts from.
-     * @param {string} options.branch Name of the new branch.
-     * @param {PullRequest[]} options.pullRequests PRs to merge.
-     * @param {number} options.minimumPullRequests Fewest PRs that must merge for the branch to be kept.
-     * @returns {Promise<{ mergedPullRequests: PullRequest[], conflictingPullRequests: PullRequest[], failedMerges: { pullRequest: PullRequest, error: Error }[] }>} The PRs that merged, the PRs that conflict and the PRs that could not be merged with their errors.
-     * The branch is kept when PRs conflict or fail, since neither leaves it changed.
+     * @param {string} branch Branch name.
+     * @returns {Promise<string>} Commit SHA.
      */
-    async createMergedBranch({
-        baseBranch,
-        branch,
-        pullRequests,
-        minimumPullRequests,
-    }) {
-        const { data: baseRef } = await this.#octokit.rest.git.getRef({
+    async getBranchSha(branch) {
+        const { data: ref } = await this.#octokit.rest.git.getRef({
             owner: this.#owner,
             repo: this.#repo,
-            ref: `heads/${baseBranch}`,
+            ref: `heads/${branch}`,
         });
 
-        await this.#createBranch({
-            branch,
-            sha: baseRef.object.sha,
-        });
+        return ref.object.sha;
+    }
 
-        const mergeResult = await this.#mergePullRequestsIntoBranch({
-            branch,
-            pullRequests,
+    /**
+     * Creates a branch at a commit.
+     *
+     * @param {object} options
+     * @param {string} options.branch Branch name.
+     * @param {string} options.sha Commit SHA.
+     * @returns {Promise<void>}
+     */
+    async createBranch({
+        branch,
+        sha,
+    }) {
+        await this.#octokit.rest.git.createRef({
+            owner: this.#owner,
+            repo: this.#repo,
+            ref: `refs/heads/${branch}`,
+            sha,
         });
+    }
 
-        if (mergeResult.mergedPullRequests.length < minimumPullRequests) {
-            await this.deleteBranch(branch);
+    /**
+     * Merges a commit into a branch, trying again when GitHub fails for a reason that can pass.
+     * Merging the same commit again is safe, so a merge whose answer was lost is not applied twice.
+     *
+     * @param {object} options
+     * @param {string} options.branch Branch receiving the merge.
+     * @param {string} options.sha Commit to merge.
+     * @param {string} options.message Message of the merge commit.
+     * @returns {Promise<{ merged: boolean, conflicts: boolean, error: Error | null }>} Whether the commit merged, whether it conflicts with the branch, and the error when the merge failed for any other reason.
+     * A conflict or a failure leaves the branch untouched.
+     */
+    async mergeCommitIntoBranch({
+        branch,
+        sha,
+        message,
+    }) {
+        try {
+            await this.#attempt(() => {
+                return this.#octokit.rest.repos.merge({
+                    owner: this.#owner,
+                    repo: this.#repo,
+                    base: branch,
+                    head: sha,
+                    commit_message: message,
+                });
+            });
+
+            return {
+                merged: true,
+                conflicts: false,
+                error: null,
+            };
+        } catch (error) {
+            if (error.status === 409) {
+                return {
+                    merged: false,
+                    conflicts: true,
+                    error: null,
+                };
+            }
+
+            return {
+                merged: false,
+                conflicts: false,
+                error,
+            };
         }
-
-        return mergeResult;
     }
 
     /**
@@ -473,26 +517,6 @@ export default class GitHub {
     }
 
     /**
-     * Creates a branch at a commit.
-     *
-     * @param {object} options
-     * @param {string} options.branch Branch name.
-     * @param {string} options.sha Commit SHA.
-     * @returns {Promise<void>}
-     */
-    async #createBranch({
-        branch,
-        sha,
-    }) {
-        await this.#octokit.rest.git.createRef({
-            owner: this.#owner,
-            repo: this.#repo,
-            ref: `refs/heads/${branch}`,
-            sha,
-        });
-    }
-
-    /**
      * Creates a PR.
      *
      * @param {object} options
@@ -518,101 +542,6 @@ export default class GitHub {
         });
 
         return pullRequest.number;
-    }
-
-    /**
-     * Merges each PR into a branch.
-     *
-     * @param {object} options
-     * @param {string} options.branch Branch receiving the merges.
-     * @param {PullRequest[]} options.pullRequests PRs to merge.
-     * @returns {Promise<{ mergedPullRequests: PullRequest[], conflictingPullRequests: PullRequest[], failedMerges: { pullRequest: PullRequest, error: Error }[] }>} The PRs that merged, the PRs that conflict and the PRs that could not be merged with their errors.
-     * A conflict or a failure leaves the branch untouched, so the next PRs are still merged and each one only meets the PRs that merged before it.
-     */
-    async #mergePullRequestsIntoBranch({
-        branch,
-        pullRequests,
-    }) {
-        const mergeResults = [];
-
-        for (const pullRequest of pullRequests) {
-            const mergeResult = await this.#mergePullRequestIntoBranch({
-                branch,
-                pullRequest,
-            });
-
-            mergeResults.push({
-                pullRequest,
-                ...mergeResult,
-            });
-        }
-
-        return {
-            mergedPullRequests: mergeResults
-                .filter(({
-                    conflicts,
-                    failed,
-                }) => !conflicts && !failed)
-                .map(({ pullRequest }) => pullRequest),
-            conflictingPullRequests: mergeResults
-                .filter(({ conflicts }) => conflicts)
-                .map(({ pullRequest }) => pullRequest),
-            failedMerges: mergeResults
-                .filter(({ failed }) => failed)
-                .map(({
-                    pullRequest,
-                    error,
-                }) => ({
-                    pullRequest,
-                    error,
-                })),
-        };
-    }
-
-    /**
-     * Merges one PR into a branch, trying again when GitHub fails for a reason that can pass.
-     * Merging the same commit again is safe, so a merge whose answer was lost is not applied twice.
-     *
-     * @param {object} options
-     * @param {string} options.branch Branch receiving the merge.
-     * @param {PullRequest} options.pullRequest PR to merge.
-     * @returns {Promise<{ conflicts: boolean, failed: boolean, error: Error | null }>} Whether the PR conflicts with the branch, whether it could not be merged and its error.
-     */
-    async #mergePullRequestIntoBranch({
-        branch,
-        pullRequest,
-    }) {
-        try {
-            await this.#attempt(() => {
-                return this.#octokit.rest.repos.merge({
-                    owner: this.#owner,
-                    repo: this.#repo,
-                    base: branch,
-                    head: pullRequest.getSha(),
-                    commit_message: `Merge #${pullRequest.getNumber()} ${pullRequest.getTitle()}`,
-                });
-            });
-
-            return {
-                conflicts: false,
-                failed: false,
-                error: null,
-            };
-        } catch (error) {
-            if (error.status === 409) {
-                return {
-                    conflicts: true,
-                    failed: false,
-                    error: null,
-                };
-            }
-
-            return {
-                conflicts: false,
-                failed: true,
-                error,
-            };
-        }
     }
 
     /**

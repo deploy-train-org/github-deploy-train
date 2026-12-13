@@ -18,7 +18,9 @@ function pullRequest(number, overrides = {}) {
 }
 
 const github = {
-    createMergedBranch: jest.fn(),
+    getBranchSha: jest.fn(),
+    createBranch: jest.fn(),
+    mergeCommitIntoBranch: jest.fn(),
     deleteBranch: jest.fn(),
     searchPullRequests: jest.fn(),
     enableAutoMergePullRequest: jest.fn(),
@@ -40,11 +42,12 @@ let log;
 
 beforeEach(() => {
     jest.resetAllMocks();
-    github.createMergedBranch.mockImplementation(async ({ pullRequests }) => ({
-        mergedPullRequests: pullRequests,
-        conflictingPullRequests: [],
-        failedMerges: [],
-    }));
+    github.getBranchSha.mockResolvedValue('base-sha');
+    github.mergeCommitIntoBranch.mockResolvedValue({
+        merged: true,
+        conflicts: false,
+        error: null,
+    });
     log = jest.fn();
 });
 
@@ -64,7 +67,7 @@ it('returns early when no PR is eligible', async () => {
         failedPullRequests: [],
     });
     expect(log).toHaveBeenCalledWith('No eligible PRs');
-    expect(github.createMergedBranch).not.toHaveBeenCalled();
+    expect(github.createBranch).not.toHaveBeenCalled();
 });
 
 it('enables auto merge directly for a single PR', async () => {

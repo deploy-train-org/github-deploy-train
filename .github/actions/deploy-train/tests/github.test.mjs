@@ -123,204 +123,132 @@ describe('listOpenPullRequests', () => {
     });
 });
 
-describe('createMergedBranch', () => {
-    const titles = {
-        7: 'Seven',
-        3: 'Three',
-    };
-
-    const pullRequests = [7, 3].map(number => new PullRequest({
-        nodeId: `node-${number}`,
-        number,
-        title: titles[number],
-        url: `https://example.com/${number}`,
-        sha: `sha-${number}`,
-        branch: `branch-${number}`,
-        mergeable: true,
-        hasAutoMerge: false,
-    }));
-
-    it('creates the branch from the base branch and merges every PR', async () => {
+describe('getBranchSha', () => {
+    it('reads the commit the branch points to', async () => {
         octokit.rest.git.getRef.mockResolvedValue({ data: { object: { sha: 'base-sha' } } });
 
-        const result = await gitHub.createMergedBranch({ baseBranch: 'main', branch: 'merged', pullRequests, minimumPullRequests: 1 });
+        const result = await gitHub.getBranchSha('main');
 
-        expect(result).toEqual({
-            mergedPullRequests: pullRequests,
-            conflictingPullRequests: [],
-            failedMerges: [],
-        });
+        expect(result).toBe('base-sha');
         expect(octokit.rest.git.getRef).toHaveBeenCalledWith({
             owner: 'octo',
             repo: 'train',
             ref: 'heads/main',
         });
+    });
+});
+
+describe('createBranch', () => {
+    it('creates the branch at the commit', async () => {
+        await gitHub.createBranch({
+            branch: 'merged',
+            sha: 'base-sha',
+        });
+
         expect(octokit.rest.git.createRef).toHaveBeenCalledWith({
             owner: 'octo',
             repo: 'train',
             ref: 'refs/heads/merged',
             sha: 'base-sha',
         });
-        expect(octokit.rest.repos.merge).toHaveBeenCalledTimes(2);
-        expect(octokit.rest.repos.merge).toHaveBeenNthCalledWith(1, {
+    });
+});
+
+describe('mergeCommitIntoBranch', () => {
+    const options = {
+        branch: 'merged',
+        sha: 'sha-7',
+        message: 'Merge #7 Seven',
+    };
+
+    beforeEach(() => {
+        jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+        jest.useRealTimers();
+    });
+
+    it('merges the commit into the branch', async () => {
+        octokit.rest.repos.merge.mockResolvedValue({});
+
+        const result = await gitHub.mergeCommitIntoBranch(options);
+
+        expect(result).toEqual({
+            merged: true,
+            conflicts: false,
+            error: null,
+        });
+        expect(octokit.rest.repos.merge).toHaveBeenCalledWith({
             owner: 'octo',
             repo: 'train',
             base: 'merged',
             head: 'sha-7',
             commit_message: 'Merge #7 Seven',
         });
-        expect(octokit.rest.git.deleteRef).not.toHaveBeenCalled();
     });
 
-    it('keeps merging after a conflict and returns every PR that conflicts', async () => {
-        const conflict = Object.assign(new Error('Merge conflict'), { status: 409 });
-        octokit.rest.git.getRef.mockResolvedValue({ data: { object: { sha: 'base-sha' } } });
-        octokit.rest.repos.merge
-            .mockRejectedValueOnce(conflict)
-            .mockResolvedValueOnce({})
-            .mockRejectedValueOnce(conflict);
-        const three = [...pullRequests, pullRequests[0]];
+    it('reports a conflict without trying again', async () => {
+        octokit.rest.repos.merge.mockRejectedValue(Object.assign(new Error('Merge conflict'), { status: 409 }));
 
-        const result = await gitHub.createMergedBranch({ baseBranch: 'main', branch: 'merged', pullRequests: three, minimumPullRequests: 1 });
+        const result = await gitHub.mergeCommitIntoBranch(options);
 
-        expect(octokit.rest.repos.merge).toHaveBeenCalledTimes(3);
-        expect(result.mergedPullRequests).toEqual([three[1]]);
-        expect(result.conflictingPullRequests).toEqual([three[0], three[2]]);
-        expect(octokit.rest.git.deleteRef).not.toHaveBeenCalled();
+        expect(result).toEqual({
+            merged: false,
+            conflicts: true,
+            error: null,
+        });
+        expect(octokit.rest.repos.merge).toHaveBeenCalledTimes(1);
     });
 
-    it('returns the PR that conflicts and keeps the branch', async () => {
-        const conflict = Object.assign(new Error('Merge conflict'), { status: 409 });
-        octokit.rest.git.getRef.mockResolvedValue({ data: { object: { sha: 'base-sha' } } });
+    it.each([
+        ['a server error', Object.assign(new Error('Server error'), { status: 500 })],
+        ['no answer', new Error('socket hang up')],
+        ['too many requests', Object.assign(new Error('Too many'), { status: 429 })],
+        ['a rate limit', Object.assign(new Error('API rate limit exceeded'), { status: 403 })],
+    ])('merges again after %s', async (_, error) => {
         octokit.rest.repos.merge
-            .mockResolvedValueOnce({})
-            .mockRejectedValueOnce(conflict);
+            .mockRejectedValueOnce(error)
+            .mockResolvedValue({});
 
-        const result = await gitHub.createMergedBranch({ baseBranch: 'main', branch: 'merged', pullRequests, minimumPullRequests: 1 });
+        const promise = gitHub.mergeCommitIntoBranch(options);
+        await jest.advanceTimersByTimeAsync(1000);
+        const result = await promise;
 
-        expect(result.mergedPullRequests).toEqual([pullRequests[0]]);
-        expect(result.conflictingPullRequests).toEqual([pullRequests[1]]);
+        expect(result.merged).toBe(true);
         expect(octokit.rest.repos.merge).toHaveBeenCalledTimes(2);
-        expect(octokit.rest.git.deleteRef).not.toHaveBeenCalled();
     });
 
-    it('deletes the branch when fewer PRs than the minimum merged', async () => {
-        const conflict = Object.assign(new Error('Merge conflict'), { status: 409 });
-        octokit.rest.git.getRef.mockResolvedValue({ data: { object: { sha: 'base-sha' } } });
-        octokit.rest.repos.merge
-            .mockResolvedValueOnce({})
-            .mockRejectedValueOnce(conflict);
+    it.each([
+        ['forbidden', Object.assign(new Error('Resource not accessible'), { status: 403 })],
+        ['not found', Object.assign(new Error('Not found'), { status: 404 })],
+    ])('reports a failure without trying again when GitHub answers %s', async (_, error) => {
+        octokit.rest.repos.merge.mockRejectedValue(error);
 
-        const result = await gitHub.createMergedBranch({ baseBranch: 'main', branch: 'merged', pullRequests, minimumPullRequests: 2 });
+        const result = await gitHub.mergeCommitIntoBranch(options);
 
-        expect(result.mergedPullRequests).toEqual([pullRequests[0]]);
-        expect(octokit.rest.git.deleteRef).toHaveBeenCalledWith({
-            owner: 'octo',
-            repo: 'train',
-            ref: 'heads/merged',
+        expect(result).toEqual({
+            merged: false,
+            conflicts: false,
+            error,
         });
+        expect(octokit.rest.repos.merge).toHaveBeenCalledTimes(1);
     });
 
-    describe('when a merge fails for any other reason than a conflict', () => {
+    it('reports a failure with the last error after three tries', async () => {
         const failure = Object.assign(new Error('Server error'), { status: 500 });
+        octokit.rest.repos.merge.mockRejectedValue(failure);
 
-        beforeEach(() => {
-            jest.useFakeTimers();
-            octokit.rest.git.getRef.mockResolvedValue({ data: { object: { sha: 'base-sha' } } });
+        const promise = gitHub.mergeCommitIntoBranch(options);
+        await jest.advanceTimersByTimeAsync(1000 + 2000);
+        const result = await promise;
+
+        expect(result).toEqual({
+            merged: false,
+            conflicts: false,
+            error: failure,
         });
-
-        afterEach(() => {
-            jest.useRealTimers();
-        });
-
-        it('merges the PR again and keeps it on the branch when the next try works', async () => {
-            octokit.rest.repos.merge
-                .mockRejectedValueOnce(failure)
-                .mockResolvedValue({});
-
-            const promise = gitHub.createMergedBranch({ baseBranch: 'main', branch: 'merged', pullRequests, minimumPullRequests: 2 });
-            await jest.advanceTimersByTimeAsync(1000);
-            const result = await promise;
-
-            expect(octokit.rest.repos.merge).toHaveBeenCalledTimes(3);
-            expect(result.mergedPullRequests).toEqual(pullRequests);
-            expect(result.failedMerges).toEqual([]);
-            expect(octokit.rest.git.deleteRef).not.toHaveBeenCalled();
-        });
-
-        it.each([
-            ['no answer', new Error('socket hang up')],
-            ['too many requests', Object.assign(new Error('Too many'), { status: 429 })],
-            ['a rate limit', Object.assign(new Error('API rate limit exceeded'), { status: 403 })],
-        ])('merges the PR again after %s', async (_, error) => {
-            octokit.rest.repos.merge
-                .mockRejectedValueOnce(error)
-                .mockResolvedValue({});
-
-            const promise = gitHub.createMergedBranch({ baseBranch: 'main', branch: 'merged', pullRequests, minimumPullRequests: 2 });
-            await jest.advanceTimersByTimeAsync(1000);
-            const result = await promise;
-
-            expect(result.mergedPullRequests).toEqual(pullRequests);
-        });
-
-        it.each([
-            ['forbidden', Object.assign(new Error('Resource not accessible'), { status: 403 })],
-            ['not found', Object.assign(new Error('Not found'), { status: 404 })],
-        ])('leaves the PR out without trying again when GitHub answers %s', async (_, error) => {
-            octokit.rest.repos.merge
-                .mockResolvedValueOnce({})
-                .mockRejectedValueOnce(error);
-
-            const result = await gitHub.createMergedBranch({ baseBranch: 'main', branch: 'merged', pullRequests, minimumPullRequests: 1 });
-
-            expect(octokit.rest.repos.merge).toHaveBeenCalledTimes(2);
-            expect(result.failedMerges.map(({ pullRequest }) => pullRequest)).toEqual([pullRequests[1]]);
-        });
-
-        it('leaves out the PR that keeps failing and merges the others', async () => {
-            octokit.rest.repos.merge
-                .mockResolvedValueOnce({})
-                .mockRejectedValue(failure);
-
-            const promise = gitHub.createMergedBranch({ baseBranch: 'main', branch: 'merged', pullRequests, minimumPullRequests: 1 });
-            await jest.advanceTimersByTimeAsync(1000 + 2000);
-            const result = await promise;
-
-            expect(octokit.rest.repos.merge).toHaveBeenCalledTimes(4);
-            expect(result.mergedPullRequests).toEqual([pullRequests[0]]);
-            expect(result.conflictingPullRequests).toEqual([]);
-            expect(result.failedMerges).toEqual([{
-                pullRequest: pullRequests[1],
-                error: failure,
-            }]);
-            expect(octokit.rest.git.deleteRef).not.toHaveBeenCalled();
-        });
-
-        it('deletes the branch and returns every failure when no PR could be merged', async () => {
-            octokit.rest.repos.merge.mockRejectedValue(failure);
-
-            const promise = gitHub.createMergedBranch({ baseBranch: 'main', branch: 'merged', pullRequests, minimumPullRequests: 1 });
-            await jest.advanceTimersByTimeAsync(2 * (1000 + 2000));
-            const result = await promise;
-
-            expect(result.mergedPullRequests).toEqual([]);
-            expect(result.failedMerges).toEqual([
-                {
-                    pullRequest: pullRequests[0],
-                    error: failure,
-                },
-                {
-                    pullRequest: pullRequests[1],
-                    error: failure,
-                },
-            ]);
-            expect(octokit.rest.git.deleteRef).toHaveBeenCalledWith({
-                owner: 'octo',
-                repo: 'train',
-                ref: 'heads/merged',
-            });
-        });
+        expect(octokit.rest.repos.merge).toHaveBeenCalledTimes(3);
     });
 });
 
