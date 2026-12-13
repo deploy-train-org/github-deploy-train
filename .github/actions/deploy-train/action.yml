@@ -15,9 +15,14 @@ inputs:
     description: Label that marks a PR as ready for the deploy train, used by depart
     required: false
     default: Ready To Deploy Train
-  pull-request-title:
-    description: Title of the PRs opened from the deploy train branches, used by depart and decouple
-    required: true
+  depart-pull-request-title:
+    description: Title of the PRs opened from the deploy train branches, used by depart
+    required: false
+    default: ''
+  decouple-pull-request-title:
+    description: Title of the PRs opened from the decoupled deploy train branches, used by decouple
+    required: false
+    default: ''
   max-pull-requests:
     description: Maximum number of PRs on the train, the train departs as soon as it is reached, used by depart
     required: false

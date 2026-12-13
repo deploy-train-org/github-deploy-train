@@ -58,7 +58,8 @@ jobs:
 
     with:
       base-branch: qa
-      pull-request-title: Deploy Train To QA
+      depart-pull-request-title: Deploy Train To QA
+      decouple-pull-request-title: Decoupled Deploy Train To QA
       max-pull-requests: 2
       max-wait-minutes: 0
 

@@ -20,7 +20,7 @@ const { default: runDecoupleDeployTrain } = await import('../../../src/modes/dec
 const inputs = {
     token: 'token',
     'base-branch': 'main',
-    'pull-request-title': 'Train',
+    'decouple-pull-request-title': 'Train',
     'decouple-factor': '3',
 };
 
