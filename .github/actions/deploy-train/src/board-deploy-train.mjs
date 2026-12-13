@@ -142,6 +142,8 @@ export default class BoardDeployTrain {
                 sha: baseSha,
             });
 
+            this.#log(`Building ${deployTrainBranch}`);
+
             const mergedPullRequests = [];
 
             for (const pullRequest of pullRequests) {
