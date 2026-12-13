@@ -26,6 +26,7 @@ const github = {
     createBranch: jest.fn(),
     mergeCommitIntoBranch: jest.fn(),
     enableAutoMergePullRequest: jest.fn(),
+    commentOnPullRequest: jest.fn(),
     openPullRequest: jest.fn(),
     addLabelToPullRequest: jest.fn(),
     removeLabelFromPullRequest: jest.fn(),

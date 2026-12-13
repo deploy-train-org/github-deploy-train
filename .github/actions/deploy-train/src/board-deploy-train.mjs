@@ -129,6 +129,11 @@ export default class BoardDeployTrain {
 
             await this.#github.enableAutoMergePullRequest(singlePullRequest.getNodeId());
 
+            await this.#github.commentOnPullRequest({
+                number: singlePullRequest.getNumber(),
+                comment: 'This PR boarded alone, so no deploy train was opened for it.',
+            });
+
             return;
         }
 
@@ -178,6 +183,11 @@ export default class BoardDeployTrain {
                 this.#log(`Boarding #${remainingPullRequest.getNumber()} alone`);
 
                 await this.#github.enableAutoMergePullRequest(remainingPullRequest.getNodeId());
+
+                await this.#github.commentOnPullRequest({
+                    number: remainingPullRequest.getNumber(),
+                    comment: 'This PR boarded alone, so no deploy train was opened for it.',
+                });
 
                 return;
             }
