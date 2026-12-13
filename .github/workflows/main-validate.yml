@@ -19,13 +19,13 @@ jobs:
       contents: read
     uses: ./.github/workflows/validate.yml
 
-  main-decouple-deploy-train:
-    name: Main Decouple Deploy Train
+  main-deploy-train:
+    name: Main Deploy Train
     needs: main-validate
     if: failure() && github.event_name == 'pull_request'
     permissions:
       contents: write
       pull-requests: write
-    uses: ./.github/workflows/main-decouple-deploy-train.yml
-    secrets:
-      token: ${{ secrets.DEPLOY_TRAIN_TOKEN }}
+      checks: read
+    uses: ./.github/workflows/main-deploy-train.yml
+    secrets: inherit

@@ -33,7 +33,7 @@ since=$(sinceNow)
 
 gh pr reopen "$closed" > /dev/null
 
-expect "depart runs of the reopened PR #$closed completed" 300 departRunsCompleted "$since" "$closed"
+expect "depart runs of the reopened PR #$closed completed" 300 deployTrainRunsCompleted "$since" "$closed"
 expectNot "reopened PR #$closed did not board by itself" isBoarded "$closed"
 expectOutput "reopened PR #$closed stays open" 0 OPEN pullRequestState "$closed"
 

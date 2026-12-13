@@ -19,13 +19,6 @@ export default class DecoupleDeployTrain {
     #baseBranch;
 
     /**
-     * Branch of the failed train, or null to look for the trains whose checks failed.
-     *
-     * @type {string | null}
-     */
-    #failedTrainBranch;
-
-    /**
      * Title of the PRs opened for the new trains, followed by the position of the train among the new ones.
      *
      * @type {string}
@@ -52,26 +45,20 @@ export default class DecoupleDeployTrain {
      * @param {object} options
      * @param {GitHub} options.github GitHub API client.
      * @param {string} options.baseBranch Base branch of the train.
-     * @param {string | null} options.failedTrainBranch Branch of the failed train, or null to look for the trains whose checks failed.
      * @param {string} options.pullRequestTitle Title of the PRs opened for the new trains, which get the position of the train as a suffix such as - 1 of 2.
      * @param {number} options.decoupleFactor Number of trains to split into.
      * @param {(message: string) => void} options.log Logs a message.
-     * @throws {TypeError} When a branch or the title is blank, the failed train branch being null aside, or the decouple factor is not an integer above one.
+     * @throws {TypeError} When the base branch or the title is blank or the decouple factor is not an integer above one.
      */
     constructor({
         github,
         baseBranch,
-        failedTrainBranch,
         pullRequestTitle,
         decoupleFactor,
         log,
     }) {
         if (!baseBranch) {
             throw new TypeError('Base branch cannot be blank');
-        }
-
-        if (failedTrainBranch === '') {
-            throw new TypeError('Failed train branch cannot be blank');
         }
 
         if (!pullRequestTitle) {
@@ -84,29 +71,22 @@ export default class DecoupleDeployTrain {
 
         this.#github = github;
         this.#baseBranch = baseBranch;
-        this.#failedTrainBranch = failedTrainBranch;
         this.#pullRequestTitle = pullRequestTitle;
         this.#decoupleFactor = decoupleFactor;
         this.#log = log;
     }
 
     /**
-     * Splits the failed train, or every open train of the base branch whose checks failed when no train is given.
+     * Splits every open train of the base branch that failed.
      *
      * @returns {Promise<void>}
      * @throws {Error} When no merged PR is found on a train.
      */
     async decouple() {
-        if (this.#failedTrainBranch !== null) {
-            await this.#decoupleTrain(this.#failedTrainBranch);
-
-            return;
-        }
-
         const failedTrainBranches = await this.#listFailedTrainBranches();
 
         if (failedTrainBranches.length === 0) {
-            this.#log(`No open deploy train to ${this.#baseBranch} has failed checks, nothing to decouple`);
+            this.#log(`No open deploy train to ${this.#baseBranch} has failed, nothing to decouple`);
 
             return;
         }
@@ -117,7 +97,7 @@ export default class DecoupleDeployTrain {
     }
 
     /**
-     * Lists the branches of the open trains of the base branch whose checks failed.
+     * Lists the branches of the open trains of the base branch that failed.
      *
      * @returns {Promise<string[]>}
      */
@@ -132,12 +112,34 @@ export default class DecoupleDeployTrain {
                 baseBranch: this.#baseBranch,
             });
 
-            if (isTrain && await this.#github.hasFailedCheck(pullRequest.getSha())) {
+            if (isTrain && await this.#hasFailed(pullRequest)) {
                 failedTrainBranches.push(pullRequest.getBranch());
             }
         }
 
         return failedTrainBranches;
+    }
+
+    /**
+     * Tells whether the PR of a train has failed.
+     * A train fails when a check of the PR failed, or when it has no auto merge and is out of the merge queue, which is where a train that failed in the queue ends.
+     * Every run of the deploy train is serialized, so no train is being opened and waiting for its auto merge at this point.
+     *
+     * @param {PullRequest} trainPullRequest PR of the train.
+     * @returns {Promise<boolean>}
+     */
+    async #hasFailed(trainPullRequest) {
+        if (await this.#github.hasFailedCheck(trainPullRequest.getSha())) {
+            return true;
+        }
+
+        if (trainPullRequest.getHasAutoMerge()) {
+            return false;
+        }
+
+        const isInMergeQueue = await this.#github.isInMergeQueue(trainPullRequest.getNodeId());
+
+        return !isInMergeQueue;
     }
 
     /**

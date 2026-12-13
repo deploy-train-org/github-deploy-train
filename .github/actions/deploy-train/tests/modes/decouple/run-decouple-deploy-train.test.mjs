@@ -20,7 +20,6 @@ const { default: runDecoupleDeployTrain } = await import('../../../src/modes/dec
 const inputs = {
     token: 'token',
     'base-branch': 'main',
-    'failed-train-branch': 'failed',
     'pull-request-title': 'Train',
     'decouple-factor': '3',
 };
@@ -40,20 +39,9 @@ it('decouples a failed train', async () => {
     expect(DecoupleDeployTrain).toHaveBeenCalledWith({
         github: expect.any(GitHub),
         baseBranch: 'main',
-        failedTrainBranch: 'failed',
         pullRequestTitle: 'Train',
         decoupleFactor: 3,
         log: core.info,
     });
     expect(decouple).toHaveBeenCalledTimes(1);
-});
-
-it('passes no failed train branch when the input is blank', async () => {
-    core.getInput.mockImplementation(name => inputs[name] === inputs['failed-train-branch'] ? '' : inputs[name]);
-
-    await runDecoupleDeployTrain();
-
-    expect(DecoupleDeployTrain).toHaveBeenCalledWith(expect.objectContaining({
-        failedTrainBranch: null,
-    }));
 });

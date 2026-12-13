@@ -22,8 +22,8 @@ since=$(sinceNow)
 
 labelPullRequests "$first" "$second" "$independent"
 
-expect "depart runs of PR #$first, #$second and #$independent completed" 600 departRunsCompleted "$since" "$first" "$second" "$independent"
-expectNot "no depart run failed" anyDepartRunFailed "$since" "$first" "$second" "$independent"
+expect "depart runs of PR #$first, #$second and #$independent completed" 600 deployTrainRunsCompleted "$since" "$first" "$second" "$independent"
+expectNot "no depart run failed" anyDeployTrainRunFailed "$since" "$first" "$second" "$independent"
 
 expect "PR #$independent boarded" 60 isBoarded "$independent"
 expectNot "no train lists both conflicting PRs" trainBranchListing "$first" "$second"

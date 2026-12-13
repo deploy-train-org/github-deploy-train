@@ -1,8 +1,4 @@
-name: QA Depart Deploy Train Workflow
-
-concurrency:
-  group: qa-depart-deploy-train
-  cancel-in-progress: false
+name: QA Deploy Train Workflow
 
 on:
   pull_request:
@@ -12,28 +8,45 @@ on:
       - reopened
       - synchronize
       - ready_for_review
+      - closed
+      - dequeued
     branches:
       - qa
+
+  push:
+    branches:
+      - qa
+
+  schedule:
+    - cron: '*/15 * * * *'
 
   workflow_dispatch:
 
   workflow_call:
 
 jobs:
-  depart-deploy-train:
-    name: Depart Deploy Train
+  deploy-train:
+    name: Deploy Train
+
     if: |
       github.event_name != 'pull_request' ||
+      github.event.action == 'closed' ||
+      github.event.action == 'dequeued' ||
+      startsWith(github.head_ref, 'deploy-train-to-') ||
       contains(github.event.pull_request.labels.*.name, 'Ready To Deploy Train')
+
     permissions:
       contents: write
       pull-requests: write
       checks: read
-    uses: ./.github/workflows/depart-deploy-train.yml
+
+    uses: ./.github/workflows/deploy-train.yml
+
     with:
       base-branch: qa
       pull-request-title: Deploy Train To QA
       max-pull-requests: 2
       max-wait-minutes: 0
+
     secrets:
       token: ${{ secrets.DEPLOY_TRAIN_TOKEN }}

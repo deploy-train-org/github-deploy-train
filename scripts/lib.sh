@@ -14,7 +14,7 @@ label="Ready To Deploy Train"
 boardedLabel="On Deploy Train"
 trainTitle="Deploy Train To Main"
 maxPullRequests=10
-departWorkflow="main-depart-deploy-train.yml"
+deployTrainWorkflow="main-deploy-train.yml"
 trainPrefix="deploy-train-to-$baseBranch/"
 pollSeconds=10
 failureCount=0
@@ -578,7 +578,7 @@ isConflicting()
 }
 
 # Prints the result of a jq expression over the depart runs of a PR created since the given time.
-queryDepartRuns()
+queryDeployTrainRuns()
 {
     local since="$1"
     local number="$2"
@@ -588,7 +588,7 @@ queryDepartRuns()
     head=$(gh pr view "$number" --json headRefName --jq '.headRefName')
 
     gh run list \
-        --workflow "$departWorkflow" \
+        --workflow "$deployTrainWorkflow" \
         --branch "$head" \
         --event pull_request \
         --limit 30 \
@@ -597,7 +597,7 @@ queryDepartRuns()
 }
 
 # Succeeds when every given PR has depart runs since the time, and all of them have completed.
-departRunsCompleted()
+deployTrainRunsCompleted()
 {
     local since="$1"
     local number
@@ -606,7 +606,7 @@ departRunsCompleted()
 
     for number in "$@"
     do
-        if [[ "$(queryDepartRuns "$since" "$number" '(length > 0) and (map(.status == "completed") | all)')" != "true" ]]
+        if [[ "$(queryDeployTrainRuns "$since" "$number" '(length > 0) and (map(.status == "completed") | all)')" != "true" ]]
         then
             return 1
         fi
@@ -614,7 +614,7 @@ departRunsCompleted()
 }
 
 # Succeeds when a depart run of any given PR has failed since the time.
-anyDepartRunFailed()
+anyDeployTrainRunFailed()
 {
     local since="$1"
     local number
@@ -623,7 +623,7 @@ anyDepartRunFailed()
 
     for number in "$@"
     do
-        if [[ "$(queryDepartRuns "$since" "$number" 'map(.conclusion == "failure") | any')" == "true" ]]
+        if [[ "$(queryDeployTrainRuns "$since" "$number" 'map(.conclusion == "failure") | any')" == "true" ]]
         then
             return 0
         fi

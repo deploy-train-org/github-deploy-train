@@ -36,8 +36,8 @@ do
     expect "PR #$number boarded" 900 isBoarded "$number"
 done
 
-expect "depart runs of every PR completed" 900 departRunsCompleted "$since" "${numbers[@]}"
-expectNot "no depart run failed" anyDepartRunFailed "$since" "${numbers[@]}"
+expect "depart runs of every PR completed" 900 deployTrainRunsCompleted "$since" "${numbers[@]}"
+expectNot "no depart run failed" anyDeployTrainRunFailed "$since" "${numbers[@]}"
 expectOutput "no train carries more than $maxPullRequests PRs" 0 0 oversizedTrainCount "$maxPullRequests" "${numbers[@]}"
 
 for number in "${numbers[@]}"

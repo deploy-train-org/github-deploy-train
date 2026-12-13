@@ -51,8 +51,8 @@ do
     expect "PR #$number is marked as on a train" 60 hasLabel "$number" "$boardedLabel"
 done
 
-expect "depart runs of every PR completed" 600 departRunsCompleted "$since" "${numbers[@]}"
-expectNot "no depart run failed" anyDepartRunFailed "$since" "${numbers[@]}"
+expect "depart runs of every PR completed" 600 deployTrainRunsCompleted "$since" "${numbers[@]}"
+expectNot "no depart run failed" anyDeployTrainRunFailed "$since" "${numbers[@]}"
 expectOutput "train PR is merged" 1800 MERGED pullRequestState "$trainNumber"
 
 for number in "${numbers[@]}"

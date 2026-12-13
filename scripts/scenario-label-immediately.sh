@@ -36,8 +36,8 @@ do
     expect "PR #$number boarded" 600 isBoarded "$number"
 done
 
-expect "depart runs of every PR completed" 600 departRunsCompleted "$since" "${numbers[@]}"
-expectNot "no depart run failed" anyDepartRunFailed "$since" "${numbers[@]}"
+expect "depart runs of every PR completed" 600 deployTrainRunsCompleted "$since" "${numbers[@]}"
+expectNot "no depart run failed" anyDeployTrainRunFailed "$since" "${numbers[@]}"
 
 for number in "${numbers[@]}"
 do
