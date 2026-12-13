@@ -147,16 +147,22 @@ export default class GitHub {
             sha: baseRef.object.sha,
         });
 
-        const mergeResult = await this.#mergePullRequestsOrDeleteBranch({
-            branch,
-            pullRequests,
-        });
+        try {
+            const mergeResult = await this.#mergePullRequests({
+                branch,
+                pullRequests,
+            });
 
-        if (mergeResult.mergedPullRequests.length < minimumPullRequests) {
+            if (mergeResult.mergedPullRequests.length < minimumPullRequests) {
+                await this.deleteBranch(branch);
+            }
+
+            return mergeResult;
+        } catch (error) {
             await this.deleteBranch(branch);
-        }
 
-        return mergeResult;
+            throw error;
+        }
     }
 
     /**
@@ -504,31 +510,6 @@ export default class GitHub {
         });
 
         return pullRequest.number;
-    }
-
-    /**
-     * Merges each PR into a branch and deletes the branch when a merge fails for any other reason than a conflict.
-     *
-     * @param {object} options
-     * @param {string} options.branch Branch receiving the merges.
-     * @param {PullRequest[]} options.pullRequests PRs to merge.
-     * @returns {Promise<{ mergedPullRequests: PullRequest[], conflictingPullRequests: PullRequest[] }>} The PRs that merged and the PRs that conflict.
-     * @throws {Error} The error of the failed merge, after the branch is deleted.
-     */
-    async #mergePullRequestsOrDeleteBranch({
-        branch,
-        pullRequests,
-    }) {
-        try {
-            return await this.#mergePullRequests({
-                branch,
-                pullRequests,
-            });
-        } catch (error) {
-            await this.deleteBranch(branch);
-
-            throw error;
-        }
     }
 
     /**
