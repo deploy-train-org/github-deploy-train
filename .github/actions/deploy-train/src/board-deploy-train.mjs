@@ -266,14 +266,11 @@ export default class BoardDeployTrain {
     }
 
     /**
-     * Creates the branch of the train with every PR merged into it.
+     * Creates a new train branch at the commit the base branch points to now.
      *
-     * @param {PullRequest[]} pullRequests PRs to merge.
-     * @returns {Promise<{ branch: string, mergedPullRequests: PullRequest[], failedPullRequests: PullRequest[] }>} The branch name, the PRs that merged into it and the PRs that could not be merged.
-     * The PRs that conflict or could not be merged are logged and left out.
-     * The branch is deleted when fewer PRs than the minimum merged, since there is no train to carry them.
+     * @returns {Promise<string>} Name of the branch.
      */
-    async #createTrainBranch(pullRequests) {
+    async #createBranchFromBase() {
         const branch = this.#createBranchName();
 
         const baseSha = await this.#github.getBranchSha(this.#baseBranch);
@@ -282,6 +279,20 @@ export default class BoardDeployTrain {
             branch,
             sha: baseSha,
         });
+
+        return branch;
+    }
+
+    /**
+     * Creates the branch of the train with every PR merged into it.
+     *
+     * @param {PullRequest[]} pullRequests PRs to merge.
+     * @returns {Promise<{ branch: string, mergedPullRequests: PullRequest[], failedPullRequests: PullRequest[] }>} The branch name, the PRs that merged into it and the PRs that could not be merged.
+     * The PRs that conflict or could not be merged are logged and left out.
+     * The branch is deleted when fewer PRs than the minimum merged, since there is no train to carry them.
+     */
+    async #createTrainBranch(pullRequests) {
+        const branch = await this.#createBranchFromBase();
 
         const mergedPullRequests = [];
         const failedPullRequests = [];
@@ -295,19 +306,13 @@ export default class BoardDeployTrain {
 
             if (mergeResult.merged) {
                 mergedPullRequests.push(pullRequest);
-
-                continue;
-            }
-
-            if (mergeResult.conflicts) {
+            } else if (mergeResult.conflicts) {
                 this.#log(`Merge conflict on #${pullRequest.getNumber()}, skipping it`);
+            } else {
+                this.#log(`Could not merge #${pullRequest.getNumber()}, skipping it: ${mergeResult.error.message}`);
 
-                continue;
+                failedPullRequests.push(pullRequest);
             }
-
-            this.#log(`Could not merge #${pullRequest.getNumber()}, skipping it: ${mergeResult.error.message}`);
-
-            failedPullRequests.push(pullRequest);
         }
 
         if (mergedPullRequests.length < this.#minimumPullRequests) {
