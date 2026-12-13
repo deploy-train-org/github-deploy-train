@@ -117,7 +117,14 @@ export default class BoardDeployTrain {
      */
     async board(pullRequests) {
         for (let attemptNumber = 1; attemptNumber <= this.#maxAttempts; attemptNumber++) {
-            const branch = await this.#createBranchFromBase();
+            const branch = this.#createBranchName();
+
+            const baseSha = await this.#github.getBranchSha(this.#baseBranch);
+
+            await this.#github.createBranch({
+                branch,
+                sha: baseSha,
+            });
 
             const mergedPullRequests = [];
             const failedPullRequests = [];
@@ -285,24 +292,6 @@ export default class BoardDeployTrain {
         const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
 
         return `${BoardDeployTrain.#branchPrefix}${this.#baseBranch}/${timestamp}`;
-    }
-
-    /**
-     * Creates a new train branch at the commit the base branch points to now.
-     *
-     * @returns {Promise<string>} Name of the branch.
-     */
-    async #createBranchFromBase() {
-        const branch = this.#createBranchName();
-
-        const baseSha = await this.#github.getBranchSha(this.#baseBranch);
-
-        await this.#github.createBranch({
-            branch,
-            sha: baseSha,
-        });
-
-        return branch;
     }
 
     /**
