@@ -604,7 +604,8 @@ export default class GitHub {
     }
 
     /**
-     * Runs a call to GitHub and runs it again, waiting longer each time, while it fails with an error that can pass.
+     * Runs a call to GitHub and runs it again, waiting longer each time, while it fails with an error that can pass by itself.
+     * That is no answer at all, a server error, too many requests or a rate limit.
      *
      * @template T
      * @param {() => Promise<T>} callback Call to GitHub.
@@ -616,7 +617,12 @@ export default class GitHub {
             try {
                 return await callback();
             } catch (error) {
-                if (!this.#canPass(error)) {
+                const canPass = !error.status
+                    || error.status >= 500
+                    || error.status === 429
+                    || (error.status === 403 && /rate limit/i.test(error.message));
+
+                if (!canPass) {
                     throw error;
                 }
 
@@ -625,24 +631,6 @@ export default class GitHub {
         }
 
         return callback();
-    }
-
-    /**
-     * Tells whether a failure of GitHub can pass by itself: no answer at all, a server error, too many requests or a rate limit.
-     *
-     * @param {Error & { status?: number }} error Error of a call to GitHub.
-     * @returns {boolean}
-     */
-    #canPass(error) {
-        if (!error.status) {
-            return true;
-        }
-
-        if (error.status >= 500 || error.status === 429) {
-            return true;
-        }
-
-        return error.status === 403 && /rate limit/i.test(error.message);
     }
 
     /**
