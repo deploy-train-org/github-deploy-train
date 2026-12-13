@@ -47,6 +47,13 @@ export default class BoardDeployTrain {
     #pullRequestHeader;
 
     /**
+     * Fewest PRs that make a train, since a PR alone needs none.
+     *
+     * @type {number}
+     */
+    #minimumPullRequests = 2;
+
+    /**
      * Number of times a train that conflicts right after it opens is built again before giving up.
      *
      * @type {number}
@@ -106,7 +113,7 @@ export default class BoardDeployTrain {
         for (let attemptNumber = 1; attemptNumber <= this.#maxAttempts; attemptNumber++) {
             const { branch, mergedPullRequests } = await this.#createTrainBranch(pullRequests);
 
-            if (mergedPullRequests.length < 2) {
+            if (mergedPullRequests.length < this.#minimumPullRequests) {
                 if (mergedPullRequests.length === 0) {
                     this.#log('No PR left to board');
 
@@ -221,7 +228,7 @@ export default class BoardDeployTrain {
      * @param {PullRequest[]} pullRequests PRs to merge.
      * @returns {Promise<{ branch: string, mergedPullRequests: PullRequest[] }>} The branch name and the PRs that merged into it.
      * The PRs that conflict are logged and left out.
-     * The branch is deleted when fewer than two PRs merged, since there is no train to carry them.
+     * The branch is deleted when fewer PRs than the minimum merged, since there is no train to carry them.
      */
     async #createTrainBranch(pullRequests) {
         const deployTrainBranch = new DeployTrainBranch(this.#baseBranch);
@@ -232,14 +239,11 @@ export default class BoardDeployTrain {
             baseBranch: this.#baseBranch,
             branch,
             pullRequests,
+            minimumPullRequests: this.#minimumPullRequests,
         });
 
         for (const conflictingPullRequest of conflictingPullRequests) {
             this.#log(`Merge conflict on #${conflictingPullRequest.getNumber()}, skipping it`);
-        }
-
-        if (mergedPullRequests.length < 2) {
-            await this.#github.deleteBranch(branch);
         }
 
         return {

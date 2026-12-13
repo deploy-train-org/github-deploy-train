@@ -120,12 +120,13 @@ export default class GitHub {
 
     /**
      * Creates a branch from the base branch and merges every PR into it that does not conflict.
-     * Deletes the branch only when a merge fails for any other reason.
+     * Deletes the branch when a merge fails for any other reason, and when fewer PRs than the minimum merged into it.
      *
      * @param {object} options
      * @param {string} options.baseBranch Branch the new branch starts from.
      * @param {string} options.branch Name of the new branch.
      * @param {PullRequest[]} options.pullRequests PRs to merge.
+     * @param {number} options.minimumPullRequests Fewest PRs that must merge for the branch to be kept.
      * @returns {Promise<{ mergedPullRequests: PullRequest[], conflictingPullRequests: PullRequest[] }>} The PRs that merged and the PRs that conflict.
      * The branch is kept when PRs conflict, since a conflict leaves it untouched.
      */
@@ -133,6 +134,7 @@ export default class GitHub {
         baseBranch,
         branch,
         pullRequests,
+        minimumPullRequests,
     }) {
         const { data: baseRef } = await this.#octokit.rest.git.getRef({
             owner: this.#owner,
@@ -145,14 +147,16 @@ export default class GitHub {
             sha: baseRef.object.sha,
         });
 
-        return this.#mergePullRequests({
+        const mergeResult = await this.#mergePullRequestsOrDeleteBranch({
             branch,
             pullRequests,
-        }).catch(async error => {
-            await this.deleteBranch(branch);
-
-            throw error;
         });
+
+        if (mergeResult.mergedPullRequests.length < minimumPullRequests) {
+            await this.deleteBranch(branch);
+        }
+
+        return mergeResult;
     }
 
     /**
@@ -500,6 +504,31 @@ export default class GitHub {
         });
 
         return pullRequest.number;
+    }
+
+    /**
+     * Merges each PR into a branch and deletes the branch when a merge fails for any other reason than a conflict.
+     *
+     * @param {object} options
+     * @param {string} options.branch Branch receiving the merges.
+     * @param {PullRequest[]} options.pullRequests PRs to merge.
+     * @returns {Promise<{ mergedPullRequests: PullRequest[], conflictingPullRequests: PullRequest[] }>} The PRs that merged and the PRs that conflict.
+     * @throws {Error} The error of the failed merge, after the branch is deleted.
+     */
+    async #mergePullRequestsOrDeleteBranch({
+        branch,
+        pullRequests,
+    }) {
+        try {
+            return await this.#mergePullRequests({
+                branch,
+                pullRequests,
+            });
+        } catch (error) {
+            await this.deleteBranch(branch);
+
+            throw error;
+        }
     }
 
     /**
