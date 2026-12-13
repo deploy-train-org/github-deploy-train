@@ -107,20 +107,29 @@ export default class BoardDeployTrain {
      * A train that conflicts with the base branch right after it opens is built again, up to a limit.
      *
      * @param {PullRequest[]} pullRequests PRs to board.
-     * @returns {Promise<{ branch?: string, pullRequestUrl?: string }>} Empty when no PR is left to board.
+     * @returns {Promise<{ branch?: string, pullRequestUrl?: string, failedPullRequests: PullRequest[] }>} The train or the lone PR that boarded, if any, and the PRs that could not be merged.
      */
     async board(pullRequests) {
         for (let attemptNumber = 1; attemptNumber <= this.#maxAttempts; attemptNumber++) {
-            const { branch, mergedPullRequests } = await this.#createTrainBranch(pullRequests);
+            const {
+                branch,
+                mergedPullRequests,
+                failedPullRequests,
+            } = await this.#createTrainBranch(pullRequests);
 
             if (mergedPullRequests.length < this.#minimumPullRequests) {
                 if (mergedPullRequests.length === 0) {
                     this.#log('No PR left to board');
 
-                    return {};
+                    return { failedPullRequests };
                 }
 
-                return this.#boardAlone(mergedPullRequests[0]);
+                const boardedAlone = await this.#boardAlone(mergedPullRequests[0]);
+
+                return {
+                    ...boardedAlone,
+                    failedPullRequests,
+                };
             }
 
             this.#log(`Branch ${branch} created with ${mergedPullRequests.length} PRs`);
@@ -145,12 +154,15 @@ export default class BoardDeployTrain {
             return {
                 branch,
                 pullRequestUrl: openedPullRequest.getUrl(),
+                failedPullRequests,
             };
         }
 
         this.#log(`Giving up, the train conflicted with ${this.#baseBranch} ${this.#maxAttempts} times`);
 
-        return {};
+        return {
+            failedPullRequests: [],
+        };
     }
 
     /**
@@ -226,7 +238,7 @@ export default class BoardDeployTrain {
      * Creates the branch of the train with every PR merged into it.
      *
      * @param {PullRequest[]} pullRequests PRs to merge.
-     * @returns {Promise<{ branch: string, mergedPullRequests: PullRequest[] }>} The branch name and the PRs that merged into it.
+     * @returns {Promise<{ branch: string, mergedPullRequests: PullRequest[], failedPullRequests: PullRequest[] }>} The branch name, the PRs that merged into it and the PRs that could not be merged.
      * The PRs that conflict or could not be merged are logged and left out.
      * The branch is deleted when fewer PRs than the minimum merged, since there is no train to carry them.
      */
@@ -235,7 +247,11 @@ export default class BoardDeployTrain {
 
         const branch = deployTrainBranch.getName();
 
-        const { mergedPullRequests, conflictingPullRequests, failedPullRequests } = await this.#github.createMergedBranch({
+        const {
+            mergedPullRequests,
+            conflictingPullRequests,
+            failedMerges,
+        } = await this.#github.createMergedBranch({
             baseBranch: this.#baseBranch,
             branch,
             pullRequests,
@@ -246,13 +262,17 @@ export default class BoardDeployTrain {
             this.#log(`Merge conflict on #${conflictingPullRequest.getNumber()}, skipping it`);
         }
 
-        for (const failedPullRequest of failedPullRequests) {
-            this.#log(`Could not merge #${failedPullRequest.getNumber()}, skipping it`);
+        for (const {
+            pullRequest,
+            error,
+        } of failedMerges) {
+            this.#log(`Could not merge #${pullRequest.getNumber()}, skipping it: ${error.message}`);
         }
 
         return {
             branch,
             mergedPullRequests,
+            failedPullRequests: failedMerges.map(({ pullRequest }) => pullRequest),
         };
     }
 

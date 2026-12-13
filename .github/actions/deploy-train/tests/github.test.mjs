@@ -64,10 +64,14 @@ describe('searchPullRequests', () => {
         octokit.rest.search.issuesAndPullRequests.mockResolvedValue({
             data: { items: [{ number: 1 }, { number: 2 }, { number: 3 }] },
         });
+        const autoMerges = {
+            3: { enabled_by: {} },
+        };
+
         octokit.rest.pulls.get.mockImplementation(async ({ pull_number }) => ({
             data: rawPullRequest(pull_number, {
                 mergeable: pull_number !== 2,
-                auto_merge: pull_number === 3 ? { enabled_by: {} } : null,
+                auto_merge: autoMerges[pull_number] ?? null,
             }),
         }));
     });
@@ -120,10 +124,15 @@ describe('listOpenPullRequests', () => {
 });
 
 describe('createMergedBranch', () => {
+    const titles = {
+        7: 'Seven',
+        3: 'Three',
+    };
+
     const pullRequests = [7, 3].map(number => new PullRequest({
         nodeId: `node-${number}`,
         number,
-        title: number === 7 ? 'Seven' : 'Three',
+        title: titles[number],
         url: `https://example.com/${number}`,
         sha: `sha-${number}`,
         branch: `branch-${number}`,
@@ -139,7 +148,7 @@ describe('createMergedBranch', () => {
         expect(result).toEqual({
             mergedPullRequests: pullRequests,
             conflictingPullRequests: [],
-            failedPullRequests: [],
+            failedMerges: [],
         });
         expect(octokit.rest.git.getRef).toHaveBeenCalledWith({
             owner: 'octo',
@@ -235,7 +244,7 @@ describe('createMergedBranch', () => {
 
             expect(octokit.rest.repos.merge).toHaveBeenCalledTimes(3);
             expect(result.mergedPullRequests).toEqual(pullRequests);
-            expect(result.failedPullRequests).toEqual([]);
+            expect(result.failedMerges).toEqual([]);
             expect(octokit.rest.git.deleteRef).not.toHaveBeenCalled();
         });
 
@@ -266,7 +275,7 @@ describe('createMergedBranch', () => {
             const result = await gitHub.createMergedBranch({ baseBranch: 'main', branch: 'merged', pullRequests, minimumPullRequests: 1 });
 
             expect(octokit.rest.repos.merge).toHaveBeenCalledTimes(2);
-            expect(result.failedPullRequests).toEqual([pullRequests[1]]);
+            expect(result.failedMerges.map(({ pullRequest }) => pullRequest)).toEqual([pullRequests[1]]);
         });
 
         it('leaves out the PR that keeps failing and merges the others', async () => {
@@ -281,18 +290,31 @@ describe('createMergedBranch', () => {
             expect(octokit.rest.repos.merge).toHaveBeenCalledTimes(4);
             expect(result.mergedPullRequests).toEqual([pullRequests[0]]);
             expect(result.conflictingPullRequests).toEqual([]);
-            expect(result.failedPullRequests).toEqual([pullRequests[1]]);
+            expect(result.failedMerges).toEqual([{
+                pullRequest: pullRequests[1],
+                error: failure,
+            }]);
             expect(octokit.rest.git.deleteRef).not.toHaveBeenCalled();
         });
 
-        it('deletes the branch and rethrows when no PR could be merged', async () => {
+        it('deletes the branch and returns every failure when no PR could be merged', async () => {
             octokit.rest.repos.merge.mockRejectedValue(failure);
 
             const promise = gitHub.createMergedBranch({ baseBranch: 'main', branch: 'merged', pullRequests, minimumPullRequests: 1 });
-            const assertion = expect(promise).rejects.toBe(failure);
             await jest.advanceTimersByTimeAsync(2 * (1000 + 2000));
-            await assertion;
+            const result = await promise;
 
+            expect(result.mergedPullRequests).toEqual([]);
+            expect(result.failedMerges).toEqual([
+                {
+                    pullRequest: pullRequests[0],
+                    error: failure,
+                },
+                {
+                    pullRequest: pullRequests[1],
+                    error: failure,
+                },
+            ]);
             expect(octokit.rest.git.deleteRef).toHaveBeenCalledWith({
                 owner: 'octo',
                 repo: 'train',

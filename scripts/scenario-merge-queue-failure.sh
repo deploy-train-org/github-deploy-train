@@ -17,7 +17,12 @@ then
     exit 1
 fi
 
-failedTrainSize=$(( quantity < maxPullRequests ? quantity : maxPullRequests ))
+failedTrainSize=$maxPullRequests
+
+if (( quantity < maxPullRequests ))
+then
+    failedTrainSize=$quantity
+fi
 
 isMergedOnDecoupledTrain()
 {
