@@ -305,6 +305,8 @@ export default class BoardDeployTrain {
             });
 
             if (mergeResult.merged) {
+                this.#log(`Merged #${pullRequest.getNumber()} into ${branch}`);
+
                 mergedPullRequests.push(pullRequest);
             } else if (mergeResult.conflicts) {
                 this.#log(`Merge conflict on #${pullRequest.getNumber()}, skipping it`);

@@ -114,6 +114,8 @@ it('creates the train branch and PR for several PRs', async () => {
     });
     expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith('node-99');
     expect(addedLabels()).toEqual([[1, 'On Deploy Train'], [2, 'On Deploy Train'], [3, 'On Deploy Train']]);
+    expect(log).toHaveBeenCalledWith(`Merged #1 into ${trainBranch}`);
+    expect(log).toHaveBeenCalledWith(`Merged #3 into ${trainBranch}`);
     expect(log).toHaveBeenCalledWith(`Branch ${trainBranch} created with 3 PRs`);
     expect(log).toHaveBeenCalledWith('PR opened: https://example.com/99');
 });
