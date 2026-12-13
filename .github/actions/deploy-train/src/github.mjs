@@ -161,12 +161,14 @@ export default class GitHub {
             sha: baseRef.object.sha,
         });
 
-        const mergeResult = await this.#mergePullRequests({
+        const {
+            mergedPullRequests,
+        } = await this.#mergePullRequests({
             branch,
             pullRequests,
         });
 
-        if (mergeResult.mergedPullRequests.length < minimumPullRequests) {
+        if (mergedPullRequests.length < minimumPullRequests) {
             await this.deleteBranch(branch);
         }
 
@@ -529,11 +531,13 @@ export default class GitHub {
      * @returns {Promise<{ mergedPullRequests: PullRequest[], conflictingPullRequests: PullRequest[], failedMerges: { pullRequest: PullRequest, error: Error }[] }>} The PRs that merged, the PRs that conflict and the PRs that could not be merged with their errors.
      * A conflict or a failure leaves the branch untouched, so the next PRs are still merged and each one only meets the PRs that merged before it.
      */
-    async #mergePullRequests({
+    async #mergePullRequests ({
         branch,
         pullRequests,
     }) {
-        const mergeResults = [];
+        const mergedPullRequests = [];
+        const conflictingPullRequests = [];
+        const failedMerges = [];
 
         for (const pullRequest of pullRequests) {
             const mergeResult = await this.#mergePullRequest({
@@ -541,31 +545,23 @@ export default class GitHub {
                 pullRequest,
             });
 
-            mergeResults.push({
-                pullRequest,
-                ...mergeResult,
-            });
+
+            if (mergeResult.status === 'merged') {
+                mergedPullRequests.push(pullRequest);
+            } else if (mergeResult.status === 'conflict') {
+                conflictingPullRequests.push(pullRequest);
+            } else if (mergeResult.status === 'failed') {
+                failedMerges.push({
+                    pullRequest,
+                    error: mergeResult.error,
+                });
+            }
         }
 
         return {
-            mergedPullRequests: mergeResults
-                .filter(({
-                    conflicts,
-                    failed,
-                }) => !conflicts && !failed)
-                .map(({ pullRequest }) => pullRequest),
-            conflictingPullRequests: mergeResults
-                .filter(({ conflicts }) => conflicts)
-                .map(({ pullRequest }) => pullRequest),
-            failedMerges: mergeResults
-                .filter(({ failed }) => failed)
-                .map(({
-                    pullRequest,
-                    error,
-                }) => ({
-                    pullRequest,
-                    error,
-                })),
+            mergedPullRequests,
+            conflictingPullRequests,
+            failedMerges,
         };
     }
 
@@ -576,7 +572,7 @@ export default class GitHub {
      * @param {object} options
      * @param {string} options.branch Branch receiving the merge.
      * @param {PullRequest} options.pullRequest PR to merge.
-     * @returns {Promise<{ conflicts: boolean, failed: boolean, error: Error | null }>} Whether the PR conflicts with the branch, whether it could not be merged and its error.
+     * @returns {Promise<{ status: 'merged' | 'conflict' | 'failed', error?: Error }>} Whether the PR was merged, had conflicts, or failed, and its error if it failed.
      */
     async #mergePullRequest({
         branch,
@@ -594,22 +590,17 @@ export default class GitHub {
             });
 
             return {
-                conflicts: false,
-                failed: false,
-                error: null,
+                status: 'merged'
             };
         } catch (error) {
             if (error.status === 409) {
                 return {
-                    conflicts: true,
-                    failed: false,
-                    error: null,
+                    status: 'conflict'
                 };
             }
 
             return {
-                conflicts: false,
-                failed: true,
+                status: 'failed',
                 error,
             };
         }
