@@ -19,8 +19,8 @@ since=$(sinceNow)
 labelPullRequest "$number"
 
 expect "PR #$number has auto merge enabled" 300 hasAutoMerge "$number"
-expect "depart runs of PR #$number completed" 600 departRunsCompleted "$since" "$number"
-expectNot "no depart run of PR #$number failed" anyDepartRunFailed "$since" "$number"
+expect "depart runs of PR #$number completed" 600 deployTrainRunsCompleted "$since" "$number"
+expectNot "no depart run of PR #$number failed" anyDeployTrainRunFailed "$since" "$number"
 expectNot "PR #$number is not marked as on a train" hasLabel "$number" "$boardedLabel"
 expectOutput "no train lists PR #$number" 0 0 countTrainsListingAny "$number"
 expectOutput "PR #$number is merged" 1800 MERGED pullRequestState "$number"

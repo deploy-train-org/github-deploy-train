@@ -612,6 +612,20 @@ describe('removeLabelFromPullRequest', () => {
     });
 });
 
+describe('isInMergeQueue', () => {
+    it.each([true, false])('reads whether the PR is in the merge queue: %p', async isInMergeQueue => {
+        octokit.graphql.mockResolvedValue({ node: { isInMergeQueue } });
+
+        const result = await gitHub.isInMergeQueue('node-1');
+
+        expect(result).toBe(isInMergeQueue);
+        expect(octokit.graphql).toHaveBeenCalledWith(
+            expect.stringContaining('isInMergeQueue'),
+            { pullRequestNodeId: 'node-1' },
+        );
+    });
+});
+
 describe('enableAutoMergePullRequest', () => {
     it('runs the graphql mutation', async () => {
         await gitHub.enableAutoMergePullRequest('node-1');

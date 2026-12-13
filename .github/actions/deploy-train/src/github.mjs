@@ -173,6 +173,32 @@ export default class GitHub {
     }
 
     /**
+     * Tells whether a PR is in the merge queue.
+     *
+     * @param {string} pullRequestNodeId GraphQL node ID of the PR.
+     * @returns {Promise<boolean>}
+     */
+    async isInMergeQueue(pullRequestNodeId) {
+        const graphqlQuery = `
+            query(
+                $pullRequestNodeId: ID!
+            ) {
+                node(id: $pullRequestNodeId) {
+                    ... on PullRequest {
+                        isInMergeQueue
+                    }
+                }
+            }
+        `;
+
+        const { node } = await this.#octokit.graphql(graphqlQuery, {
+            pullRequestNodeId,
+        });
+
+        return node.isInMergeQueue;
+    }
+
+    /**
      * Gets the commit a branch points to.
      *
      * @param {string} branch Branch name.

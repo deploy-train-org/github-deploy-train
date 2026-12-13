@@ -3,7 +3,7 @@ description: Departs deploy trains from labeled PRs and decouples a failed train
 
 inputs:
   mode:
-    description: depart boards the labeled PRs on a train, decouple splits a failed train into smaller trains, recall calls back the trains that conflict with the base branch, clear-labels removes the deploy train labels from a PR that is no longer open
+    description: depart boards the labeled PRs on a train, decouple splits the open trains that failed into smaller trains, recall calls back the trains that conflict with the base branch, clear-labels removes the deploy train labels from a PR that is no longer open
     required: true
   token:
     description: Token with read access to pull requests and write access to contents and pull requests
@@ -26,10 +26,6 @@ inputs:
     description: Maximum minutes to wait for more PRs before the train departs with the ones found, used by depart
     required: false
     default: '0'
-  failed-train-branch:
-    description: Branch of the train that failed, used by decouple, blank to decouple the open trains whose checks failed
-    required: false
-    default: ''
   decouple-factor:
     description: Number of smaller trains the failed train is split into, used by decouple
     required: false

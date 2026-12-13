@@ -28,8 +28,8 @@ since=$(sinceNow)
 
 labelPullRequests "$pullRequestB" "$pullRequestC"
 
-expect "depart runs of PR #$pullRequestC completed" 600 departRunsCompleted "$since" "$pullRequestC"
-expectNot "no depart run failed" anyDepartRunFailed "$since" "$pullRequestC"
+expect "depart runs of PR #$pullRequestC completed" 600 deployTrainRunsCompleted "$since" "$pullRequestC"
+expectNot "no depart run failed" anyDeployTrainRunFailed "$since" "$pullRequestC"
 expect "PR #$pullRequestC has auto merge enabled" 120 hasAutoMerge "$pullRequestC"
 expectOutput "no train lists PR #$pullRequestB or PR #$pullRequestC" 0 0 countTrainsListingAny "$pullRequestB" "$pullRequestC"
 expectNot "PR #$pullRequestB is not marked as on a train" hasLabel "$pullRequestB" "$boardedLabel"

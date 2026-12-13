@@ -1,8 +1,4 @@
-name: Main Depart Deploy Train Workflow
-
-concurrency:
-  group: main-depart-deploy-train
-  cancel-in-progress: false
+name: Main Deploy Train Workflow
 
 on:
   pull_request:
@@ -12,19 +8,31 @@ on:
       - reopened
       - synchronize
       - ready_for_review
+      - closed
+      - dequeued
     branches:
       - main
+
+  push:
+    branches:
+      - main
+
+  schedule:
+    - cron: '*/15 * * * *'
 
   workflow_dispatch:
 
   workflow_call:
 
 jobs:
-  depart-deploy-train:
-    name: Depart Deploy Train
+  deploy-train:
+    name: Deploy Train
 
     if: |
       github.event_name != 'pull_request' ||
+      github.event.action == 'closed' ||
+      github.event.action == 'dequeued' ||
+      startsWith(github.head_ref, 'deploy-train-to-') ||
       contains(github.event.pull_request.labels.*.name, 'Ready To Deploy Train')
 
     permissions:
@@ -32,7 +40,7 @@ jobs:
       pull-requests: write
       checks: read
 
-    uses: ./.github/workflows/depart-deploy-train.yml
+    uses: ./.github/workflows/deploy-train.yml
 
     with:
       base-branch: main
