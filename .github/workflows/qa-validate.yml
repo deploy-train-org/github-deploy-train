@@ -18,14 +18,3 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/validate.yml
-
-  qa-deploy-train:
-    name: QA Deploy Train
-    needs: qa-validate
-    if: failure() && github.event_name == 'pull_request'
-    permissions:
-      contents: write
-      pull-requests: write
-      checks: read
-    uses: ./.github/workflows/qa-deploy-train.yml
-    secrets: inherit

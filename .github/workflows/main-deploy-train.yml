@@ -20,20 +20,34 @@ on:
   schedule:
     - cron: '*/15 * * * *'
 
-  workflow_dispatch:
+  workflow_run:
+    workflows:
+      - Main Validate Workflow
+    types:
+      - completed
 
-  workflow_call:
+  workflow_dispatch:
 
 jobs:
   deploy-train:
     name: Deploy Train
 
     if: |
-      github.event_name != 'pull_request' ||
-      github.event.action == 'closed' ||
-      github.event.action == 'dequeued' ||
-      startsWith(github.head_ref, 'deploy-train-to-') ||
-      contains(github.event.pull_request.labels.*.name, 'Ready To Deploy Train')
+      github.event_name == 'push' ||
+      github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event_name == 'workflow_run' &&
+        github.event.workflow_run.conclusion == 'failure'
+      ) ||
+      (
+        github.event_name == 'pull_request' &&
+        (
+          github.event.action == 'closed' ||
+          github.event.action == 'dequeued' ||
+          contains(github.event.pull_request.labels.*.name, 'Ready To Deploy Train')
+        )
+      )
 
     permissions:
       contents: write
