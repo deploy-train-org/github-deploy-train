@@ -607,14 +607,14 @@ export default class GitHub {
      * Runs a call to GitHub and runs it again, waiting longer each time, while it fails with an error that can pass.
      *
      * @template T
-     * @param {() => Promise<T>} action Call to GitHub.
+     * @param {() => Promise<T>} callback Call to GitHub.
      * @returns {Promise<T>} What the call returns.
      * @throws {Error} The error of the last try, or the first error that cannot pass.
      */
-    async #attempt(action) {
+    async #attempt(callback) {
         for (let attemptNumber = 1; attemptNumber < this.#retryMaxAttempts; attemptNumber++) {
             try {
-                return await action();
+                return await callback();
             } catch (error) {
                 if (!this.#canPass(error)) {
                     throw error;
@@ -624,7 +624,7 @@ export default class GitHub {
             }
         }
 
-        return action();
+        return callback();
     }
 
     /**
