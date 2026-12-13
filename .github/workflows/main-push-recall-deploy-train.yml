@@ -1,0 +1,28 @@
+name: Main Push Recall Deploy Train Workflow
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  recall-deploy-train:
+    name: Recall Deploy Train
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/recall-deploy-train.yml
+    with:
+      base-branch: main
+    secrets:
+      token: ${{ secrets.DEPLOY_TRAIN_TOKEN }}
+
+  depart-deploy-train:
+    name: Depart Deploy Train
+    needs: recall-deploy-train
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
+    uses: ./.github/workflows/main-depart-deploy-train.yml
+    secrets: inherit

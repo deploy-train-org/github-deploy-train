@@ -1,9 +1,8 @@
-name: Push Recall Deploy Train Workflow
+name: QA Push Recall Deploy Train Workflow
 
 on:
   push:
     branches:
-      - main
       - qa
 
 jobs:
@@ -14,25 +13,13 @@ jobs:
       pull-requests: write
     uses: ./.github/workflows/recall-deploy-train.yml
     with:
-      base-branch: ${{ github.ref_name }}
+      base-branch: qa
     secrets:
       token: ${{ secrets.DEPLOY_TRAIN_TOKEN }}
 
-  main-depart-deploy-train:
-    name: Main Depart Deploy Train
+  depart-deploy-train:
+    name: Depart Deploy Train
     needs: recall-deploy-train
-    if: github.ref_name == 'main'
-    permissions:
-      contents: write
-      pull-requests: write
-      checks: read
-    uses: ./.github/workflows/main-depart-deploy-train.yml
-    secrets: inherit
-
-  qa-depart-deploy-train:
-    name: QA Depart Deploy Train
-    needs: recall-deploy-train
-    if: github.ref_name == 'qa'
     permissions:
       contents: write
       pull-requests: write
