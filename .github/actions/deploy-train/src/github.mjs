@@ -161,7 +161,7 @@ export default class GitHub {
             sha: baseRef.object.sha,
         });
 
-        const mergeResult = await this.#mergePullRequests({
+        const mergeResult = await this.#mergePullRequestsIntoBranch({
             branch,
             pullRequests,
         });
@@ -529,14 +529,14 @@ export default class GitHub {
      * @returns {Promise<{ mergedPullRequests: PullRequest[], conflictingPullRequests: PullRequest[], failedMerges: { pullRequest: PullRequest, error: Error }[] }>} The PRs that merged, the PRs that conflict and the PRs that could not be merged with their errors.
      * A conflict or a failure leaves the branch untouched, so the next PRs are still merged and each one only meets the PRs that merged before it.
      */
-    async #mergePullRequests({
+    async #mergePullRequestsIntoBranch({
         branch,
         pullRequests,
     }) {
         const mergeResults = [];
 
         for (const pullRequest of pullRequests) {
-            const mergeResult = await this.#mergePullRequest({
+            const mergeResult = await this.#mergePullRequestIntoBranch({
                 branch,
                 pullRequest,
             });
@@ -578,7 +578,7 @@ export default class GitHub {
      * @param {PullRequest} options.pullRequest PR to merge.
      * @returns {Promise<{ conflicts: boolean, failed: boolean, error: Error | null }>} Whether the PR conflicts with the branch, whether it could not be merged and its error.
      */
-    async #mergePullRequest({
+    async #mergePullRequestIntoBranch({
         branch,
         pullRequest,
     }) {
