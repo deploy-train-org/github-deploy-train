@@ -12,8 +12,9 @@ import ClearDeployTrainLabels from './clear-deploy-train-labels.mjs';
 export default async function runClearDeployTrainLabels() {
     const clearDeployTrainLabels = new ClearDeployTrainLabels({
         github: new GitHub(getRequiredInput('token')),
+        baseBranch: getRequiredInput('base-branch'),
         log: core.info,
     });
 
-    await clearDeployTrainLabels.clearLabels(Number(getRequiredInput('pull-request-number')));
+    await clearDeployTrainLabels.clearLabels();
 }

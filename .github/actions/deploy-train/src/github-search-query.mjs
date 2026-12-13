@@ -38,6 +38,54 @@ export default class GitHubSearchQuery {
         repo,
         baseBranch,
     }) {
+        return GitHubSearchQuery.#ofPullRequests({
+            owner,
+            repo,
+            baseBranch,
+            state: 'open',
+        });
+    }
+
+    /**
+     * Creates the query of the closed PRs of a base branch in a repository, merged ones included.
+     *
+     * @param {object} fields
+     * @param {string} fields.owner Repository owner.
+     * @param {string} fields.repo Repository name.
+     * @param {string} fields.baseBranch Base branch of the PRs.
+     * @returns {GitHubSearchQuery}
+     * @throws {TypeError} When the owner, the repository or the base branch is blank.
+     */
+    static ofClosedPullRequests({
+        owner,
+        repo,
+        baseBranch,
+    }) {
+        return GitHubSearchQuery.#ofPullRequests({
+            owner,
+            repo,
+            baseBranch,
+            state: 'closed',
+        });
+    }
+
+    /**
+     * Creates the query of the PRs of a base branch in a repository that are in a state.
+     *
+     * @param {object} fields
+     * @param {string} fields.owner Repository owner.
+     * @param {string} fields.repo Repository name.
+     * @param {string} fields.baseBranch Base branch of the PRs.
+     * @param {string} fields.state State of the PRs, open or closed.
+     * @returns {GitHubSearchQuery}
+     * @throws {TypeError} When the owner, the repository or the base branch is blank.
+     */
+    static #ofPullRequests({
+        owner,
+        repo,
+        baseBranch,
+        state,
+    }) {
         if (!owner) {
             throw new TypeError('Owner cannot be blank');
         }
@@ -53,7 +101,7 @@ export default class GitHubSearchQuery {
         return new GitHubSearchQuery([
             `repo:${owner}/${repo}`,
             'is:pr',
-            'is:open',
+            `is:${state}`,
             `base:${baseBranch}`,
         ]);
     }

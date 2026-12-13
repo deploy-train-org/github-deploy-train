@@ -34,10 +34,6 @@ inputs:
     description: Number of smaller trains the failed train is split into, used by decouple
     required: false
     default: '2'
-  pull-request-number:
-    description: Number of the PR that is no longer open, used by clear-labels
-    required: false
-    default: ''
 
 runs:
   using: node24
