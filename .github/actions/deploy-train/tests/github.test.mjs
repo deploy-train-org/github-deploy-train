@@ -239,6 +239,36 @@ describe('createMergedBranch', () => {
             expect(octokit.rest.git.deleteRef).not.toHaveBeenCalled();
         });
 
+        it.each([
+            ['no answer', new Error('socket hang up')],
+            ['too many requests', Object.assign(new Error('Too many'), { status: 429 })],
+            ['a rate limit', Object.assign(new Error('API rate limit exceeded'), { status: 403 })],
+        ])('merges the PR again after %s', async (_, error) => {
+            octokit.rest.repos.merge
+                .mockRejectedValueOnce(error)
+                .mockResolvedValue({});
+
+            const promise = gitHub.createMergedBranch({ baseBranch: 'main', branch: 'merged', pullRequests, minimumPullRequests: 2 });
+            await jest.advanceTimersByTimeAsync(1000);
+            const result = await promise;
+
+            expect(result.mergedPullRequests).toEqual(pullRequests);
+        });
+
+        it.each([
+            ['forbidden', Object.assign(new Error('Resource not accessible'), { status: 403 })],
+            ['not found', Object.assign(new Error('Not found'), { status: 404 })],
+        ])('leaves the PR out without trying again when GitHub answers %s', async (_, error) => {
+            octokit.rest.repos.merge
+                .mockResolvedValueOnce({})
+                .mockRejectedValueOnce(error);
+
+            const result = await gitHub.createMergedBranch({ baseBranch: 'main', branch: 'merged', pullRequests, minimumPullRequests: 1 });
+
+            expect(octokit.rest.repos.merge).toHaveBeenCalledTimes(2);
+            expect(result.failedPullRequests).toEqual([pullRequests[1]]);
+        });
+
         it('leaves out the PR that keeps failing and merges the others', async () => {
             octokit.rest.repos.merge
                 .mockResolvedValueOnce({})
