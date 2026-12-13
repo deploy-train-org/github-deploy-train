@@ -53,7 +53,7 @@ export default class DecoupleDeployTrain {
      * @param {GitHub} options.github GitHub API client.
      * @param {string} options.baseBranch Base branch of the train.
      * @param {string} options.failedTrainBranch Branch of the failed train.
-     * @param {string} options.pullRequestTitle Title of the PRs opened for the new trains, which get the position of the train as a suffix such as (1/2).
+     * @param {string} options.pullRequestTitle Title of the PRs opened for the new trains, which get the position of the train as a suffix such as - 1 of 2.
      * @param {number} options.decoupleFactor Number of trains to split into.
      * @param {(message: string) => void} options.log Logs a message.
      * @throws {TypeError} When a branch or the title is blank or the decouple factor is not an integer above one.
@@ -178,7 +178,7 @@ export default class DecoupleDeployTrain {
             const boardDeployTrain = new BoardDeployTrain({
                 github: this.#github,
                 baseBranch: this.#baseBranch,
-                pullRequestTitle: `${this.#pullRequestTitle} (${index + 1}/${groups.length})`,
+                pullRequestTitle: `${this.#pullRequestTitle} - ${index + 1} of ${groups.length}`,
                 pullRequestHeader,
                 log: this.#log,
             });

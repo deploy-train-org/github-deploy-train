@@ -78,7 +78,10 @@ it('splits the PRs found in the merge commits into the decouple factor number of
         'sha-5',
     ]);
     const titles = github.openPullRequest.mock.calls.map(([call]) => call.pullRequestTitle);
-    expect(titles).toEqual(['Train title (1/2)', 'Train title (2/2)']);
+    expect(titles).toEqual([
+        'Train title - 1 of 2 - 3 PR(s)',
+        'Train title - 2 of 2 - 2 PR(s)',
+    ]);
     expect(log).toHaveBeenCalledWith('Decoupling deploy-train-to-main/prs-1-2-3-4-5');
 });
 
