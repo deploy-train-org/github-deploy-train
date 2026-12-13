@@ -60,33 +60,23 @@ it('returns early when no PR is eligible', async () => {
 
     const departDeployTrain = new DepartDeployTrain({ ...baseOptions, log });
 
-    const result = await departDeployTrain.depart();
+    await departDeployTrain.depart();
 
-    expect(result).toEqual({
-        pullRequests: [],
-        failedPullRequests: [],
-    });
     expect(log).toHaveBeenCalledWith('No eligible PRs');
     expect(github.createBranch).not.toHaveBeenCalled();
 });
 
 it('enables auto merge directly for a single PR', async () => {
-    const pullRequests = [pullRequest(1)];
-    github.searchPullRequests.mockResolvedValue(pullRequests);
+    github.searchPullRequests.mockResolvedValue([pullRequest(1)]);
 
     const departDeployTrain = new DepartDeployTrain({ ...baseOptions, log });
 
-    const result = await departDeployTrain.depart();
+    await departDeployTrain.depart();
 
-    expect(result).toEqual({
-        pullRequests,
-        pullRequestUrl: 'https://example.com/1',
-        failedPullRequests: [],
-    });
     expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith('node-1');
     expect(log).toHaveBeenCalledWith('#1 Title 1 (branch-1) https://example.com/1');
     expect(log).toHaveBeenCalledWith('Departing, max-wait-minutes (0) elapsed');
-    expect(log).toHaveBeenCalledWith('No train needed for #1');
+    expect(log).toHaveBeenCalledWith('Boarding #1 alone');
 });
 
 it('waits and polls again until the maximum is reached', async () => {
@@ -136,9 +126,13 @@ it('keeps only the PRs that can board, up to the maximum', async () => {
     github.openPullRequest.mockResolvedValue(pullRequest(99));
     const departDeployTrain = new DepartDeployTrain({ ...baseOptions, log });
 
-    const result = await departDeployTrain.depart();
+    await departDeployTrain.depart();
 
-    expect(result.pullRequests.map(item => item.getNumber())).toEqual([1, 5, 6]);
+    expect(github.mergeCommitIntoBranch.mock.calls.map(([call]) => call.sha)).toEqual([
+        'sha-1',
+        'sha-5',
+        'sha-6',
+    ]);
 });
 
 it('boards the oldest PRs first when more are eligible than the maximum', async () => {
@@ -146,9 +140,13 @@ it('boards the oldest PRs first when more are eligible than the maximum', async 
     github.openPullRequest.mockResolvedValue(pullRequest(99));
     const departDeployTrain = new DepartDeployTrain({ ...baseOptions, log });
 
-    const result = await departDeployTrain.depart();
+    await departDeployTrain.depart();
 
-    expect(result.pullRequests.map(item => item.getNumber())).toEqual([1, 2, 3]);
+    expect(github.mergeCommitIntoBranch.mock.calls.map(([call]) => call.sha)).toEqual([
+        'sha-1',
+        'sha-2',
+        'sha-3',
+    ]);
 });
 
 describe('validation', () => {

@@ -56,7 +56,6 @@ const conflicting = {
 
 const trainBranch = 'deploy-train-to-main/prs-1-2-3';
 const pairTrainBranch = 'deploy-train-to-main/prs-1-2';
-const singleTrainBranch = 'deploy-train-to-main/prs-1';
 
 beforeEach(() => {
     jest.resetAllMocks();
@@ -68,15 +67,13 @@ beforeEach(() => {
 it('enables auto merge directly for a single PR', async () => {
     const boardDeployTrain = new BoardDeployTrain({ ...options, log });
 
-    const result = await boardDeployTrain.board([pullRequest(1)]);
+    await boardDeployTrain.board([pullRequest(1)]);
 
-    expect(result).toEqual({
-        pullRequestUrl: 'https://example.com/1',
-        failedPullRequests: [],
-    });
     expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith('node-1');
-    expect(github.deleteBranch).toHaveBeenCalledWith(singleTrainBranch);
-    expect(log).toHaveBeenCalledWith('No train needed for #1');
+    expect(github.createBranch).not.toHaveBeenCalled();
+    expect(github.openPullRequest).not.toHaveBeenCalled();
+    expect(github.addLabelToPullRequest).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith('Boarding #1 alone');
 });
 
 it('creates the train branch and PR for several PRs', async () => {
@@ -85,13 +82,8 @@ it('creates the train branch and PR for several PRs', async () => {
 
     const boardDeployTrain = new BoardDeployTrain({ ...options, log });
 
-    const result = await boardDeployTrain.board(pullRequests);
+    await boardDeployTrain.board(pullRequests);
 
-    expect(result).toEqual({
-        branch: trainBranch,
-        pullRequestUrl: 'https://example.com/99',
-        failedPullRequests: [],
-    });
     expect(github.getBranchSha).toHaveBeenCalledWith('main');
     expect(github.createBranch).toHaveBeenCalledWith({
         branch: trainBranch,
@@ -147,13 +139,8 @@ describe('merge conflicts', () => {
 
         const boardDeployTrain = new BoardDeployTrain({ ...options, log });
 
-        const result = await boardDeployTrain.board(pullRequests);
+        await boardDeployTrain.board(pullRequests);
 
-        expect(result).toEqual({
-            branch: trainBranch,
-            pullRequestUrl: 'https://example.com/99',
-            failedPullRequests: [],
-        });
         expect(github.createBranch).toHaveBeenCalledTimes(1);
         expect(github.openPullRequest).toHaveBeenCalledWith(expect.objectContaining({
             pullRequestBody: '- #1\n- #3',
@@ -177,10 +164,9 @@ describe('merge conflicts', () => {
 
         const boardDeployTrain = new BoardDeployTrain({ ...options, log });
 
-        const result = await boardDeployTrain.board(pullRequests);
+        await boardDeployTrain.board(pullRequests);
 
         expect(log).toHaveBeenCalledWith('Could not merge #2, skipping it: Server error');
-        expect(result.failedPullRequests).toEqual([pullRequests[1]]);
         expect(addedLabels()).toEqual([[1, 'On Deploy Train'], [3, 'On Deploy Train']]);
     });
 
@@ -213,13 +199,10 @@ describe('merge conflicts', () => {
 
         const boardDeployTrain = new BoardDeployTrain({ ...options, log });
 
-        const result = await boardDeployTrain.board(pullRequests);
+        await boardDeployTrain.board(pullRequests);
 
-        expect(result).toEqual({
-            pullRequestUrl: 'https://example.com/1',
-            failedPullRequests: [],
-        });
         expect(github.deleteBranch).toHaveBeenCalledWith(pairTrainBranch);
+        expect(log).toHaveBeenCalledWith('Boarding #1 alone');
         expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith('node-1');
         expect(github.openPullRequest).not.toHaveBeenCalled();
         expect(github.addLabelToPullRequest).not.toHaveBeenCalled();
@@ -231,9 +214,8 @@ describe('merge conflicts', () => {
 
         const boardDeployTrain = new BoardDeployTrain({ ...options, log });
 
-        const result = await boardDeployTrain.board(pullRequests);
+        await boardDeployTrain.board(pullRequests);
 
-        expect(result).toEqual({ failedPullRequests: [] });
         expect(github.deleteBranch).toHaveBeenCalledWith(pairTrainBranch);
         expect(log).toHaveBeenCalledWith('No PR left to board');
     });
@@ -241,10 +223,10 @@ describe('merge conflicts', () => {
     it('boards nothing when there is no PR', async () => {
         const boardDeployTrain = new BoardDeployTrain({ ...options, log });
 
-        const result = await boardDeployTrain.board([]);
+        await boardDeployTrain.board([]);
 
-        expect(result).toEqual({ failedPullRequests: [] });
-        expect(log).toHaveBeenCalledWith('No PR left to board');
+        expect(github.getBranchSha).not.toHaveBeenCalled();
+        expect(log).toHaveBeenCalledWith('No PR to board');
     });
 
     it('rethrows an unexpected error', async () => {
@@ -266,7 +248,7 @@ describe('train that conflicts right after opening', () => {
 
         const boardDeployTrain = new BoardDeployTrain({ ...options, log });
 
-        const result = await boardDeployTrain.board(pullRequests);
+        await boardDeployTrain.board(pullRequests);
 
         const branches = github.createBranch.mock.calls.map(([call]) => call.branch);
         expect(branches).toEqual([
@@ -282,7 +264,6 @@ describe('train that conflicts right after opening', () => {
         expect(github.enableAutoMergePullRequest).toHaveBeenCalledTimes(1);
         expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith('node-99');
         expect(addedLabels()).toEqual([[1, 'On Deploy Train'], [2, 'On Deploy Train']]);
-        expect(result.pullRequestUrl).toBe('https://example.com/99');
         expect(log).toHaveBeenCalledWith(`Recalled ${pairTrainBranch} right after opening, it conflicts with main`);
     });
 });
@@ -293,9 +274,8 @@ describe('train that keeps conflicting right after opening', () => {
 
         const boardDeployTrain = new BoardDeployTrain({ ...options, log });
 
-        const result = await boardDeployTrain.board([pullRequest(1), pullRequest(2)]);
+        await boardDeployTrain.board([pullRequest(1), pullRequest(2)]);
 
-        expect(result).toEqual({ failedPullRequests: [] });
         expect(github.createBranch).toHaveBeenCalledTimes(3);
         expect(github.closeOpenPullRequests).toHaveBeenCalledTimes(3);
         expect(github.enableAutoMergePullRequest).not.toHaveBeenCalled();

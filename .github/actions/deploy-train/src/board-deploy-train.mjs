@@ -107,15 +107,27 @@ export default class BoardDeployTrain {
 
     /**
      * Enables auto merge directly on a single PR or opens a train PR for several.
-     * The train branch is built first, so a lone PR is boarded only after the branch is deleted.
+     * A single PR boards alone without a train branch.
      * A PR that conflicts with the others, or that could not be merged, is logged and left out, and the rest board without it.
      * The branch is deleted when fewer PRs than the minimum merged, since there is no train to carry them.
      * A train that conflicts with the base branch right after it opens is built again, up to a limit.
      *
      * @param {PullRequest[]} pullRequests PRs to board.
-     * @returns {Promise<{ branch?: string, pullRequestUrl?: string, failedPullRequests: PullRequest[] }>} The train or the lone PR that boarded, if any, and the PRs that could not be merged.
+     * @returns {Promise<void>}
      */
     async board(pullRequests) {
+        if (pullRequests.length === 0) {
+            this.#log('No PR to board');
+
+            return;
+        }
+
+        if (pullRequests.length === 1) {
+            await this.#boardAlone(pullRequests[0]);
+
+            return;
+        }
+
         for (let attemptNumber = 1; attemptNumber <= this.#maxAttempts; attemptNumber++) {
             const deployTrainBranch = this.#createBranchName(pullRequests);
 
@@ -127,7 +139,6 @@ export default class BoardDeployTrain {
             });
 
             const mergedPullRequests = [];
-            const failedPullRequests = [];
 
             for (const pullRequest of pullRequests) {
                 const mergeResult = await this.#github.mergeCommitIntoBranch({
@@ -144,8 +155,6 @@ export default class BoardDeployTrain {
                     this.#log(`Merge conflict on #${pullRequest.getNumber()}, skipping it`);
                 } else {
                     this.#log(`Could not merge #${pullRequest.getNumber()}, skipping it: ${mergeResult.error.message}`);
-
-                    failedPullRequests.push(pullRequest);
                 }
             }
 
@@ -155,15 +164,12 @@ export default class BoardDeployTrain {
                 if (mergedPullRequests.length === 0) {
                     this.#log('No PR left to board');
 
-                    return { failedPullRequests };
+                    return;
                 }
 
-                const boardedAlone = await this.#boardAlone(mergedPullRequests[0]);
+                await this.#boardAlone(mergedPullRequests[0]);
 
-                return {
-                    ...boardedAlone,
-                    failedPullRequests,
-                };
+                return;
             }
 
             this.#log(`Branch ${deployTrainBranch} created with ${mergedPullRequests.length} PRs`);
@@ -185,18 +191,10 @@ export default class BoardDeployTrain {
 
             this.#log(`PR opened: ${openedPullRequest.getUrl()}`);
 
-            return {
-                branch: deployTrainBranch,
-                pullRequestUrl: openedPullRequest.getUrl(),
-                failedPullRequests,
-            };
+            return;
         }
 
         this.#log(`Giving up, the train conflicted with ${this.#baseBranch} ${this.#maxAttempts} times`);
-
-        return {
-            failedPullRequests: [],
-        };
     }
 
     /**
@@ -238,16 +236,12 @@ export default class BoardDeployTrain {
      * Enables auto merge directly on a PR that has no other PR to share a train with.
      *
      * @param {PullRequest} pullRequest PR to board.
-     * @returns {Promise<{ pullRequestUrl: string }>}
+     * @returns {Promise<void>}
      */
     async #boardAlone(pullRequest) {
+        this.#log(`Boarding #${pullRequest.getNumber()} alone`);
+
         await this.#github.enableAutoMergePullRequest(pullRequest.getNodeId());
-
-        this.#log(`No train needed for #${pullRequest.getNumber()}`);
-
-        return {
-            pullRequestUrl: pullRequest.getUrl(),
-        };
     }
 
     /**
