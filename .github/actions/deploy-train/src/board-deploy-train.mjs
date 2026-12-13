@@ -227,7 +227,7 @@ export default class BoardDeployTrain {
      *
      * @param {PullRequest[]} pullRequests PRs to merge.
      * @returns {Promise<{ branch: string, mergedPullRequests: PullRequest[] }>} The branch name and the PRs that merged into it.
-     * The PRs that conflict are logged and left out.
+     * The PRs that conflict or could not be merged are logged and left out.
      * The branch is deleted when fewer PRs than the minimum merged, since there is no train to carry them.
      */
     async #createTrainBranch(pullRequests) {
@@ -235,7 +235,7 @@ export default class BoardDeployTrain {
 
         const branch = deployTrainBranch.getName();
 
-        const { mergedPullRequests, conflictingPullRequests } = await this.#github.createMergedBranch({
+        const { mergedPullRequests, conflictingPullRequests, failedPullRequests } = await this.#github.createMergedBranch({
             baseBranch: this.#baseBranch,
             branch,
             pullRequests,
@@ -244,6 +244,10 @@ export default class BoardDeployTrain {
 
         for (const conflictingPullRequest of conflictingPullRequests) {
             this.#log(`Merge conflict on #${conflictingPullRequest.getNumber()}, skipping it`);
+        }
+
+        for (const failedPullRequest of failedPullRequests) {
+            this.#log(`Could not merge #${failedPullRequest.getNumber()}, skipping it`);
         }
 
         return {

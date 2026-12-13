@@ -53,6 +53,7 @@ beforeEach(() => {
     github.createMergedBranch.mockImplementation(async ({ pullRequests }) => ({
         mergedPullRequests: pullRequests,
         conflictingPullRequests: [],
+        failedPullRequests: [],
     }));
 });
 
@@ -121,6 +122,7 @@ describe('merge conflicts', () => {
         github.createMergedBranch.mockResolvedValue({
             mergedPullRequests: [pullRequests[0], pullRequests[2]],
             conflictingPullRequests: [pullRequests[1]],
+            failedPullRequests: [],
         });
         github.openPullRequest.mockResolvedValue(pullRequest(99));
 
@@ -141,11 +143,29 @@ describe('merge conflicts', () => {
         expect(log).toHaveBeenCalledWith(`Branch ${trainBranch} created with 2 PRs`);
     });
 
+    it('skips the PR that could not be merged and boards the others', async () => {
+        const pullRequests = [pullRequest(1), pullRequest(2), pullRequest(3)];
+        github.createMergedBranch.mockResolvedValue({
+            mergedPullRequests: [pullRequests[0], pullRequests[2]],
+            conflictingPullRequests: [],
+            failedPullRequests: [pullRequests[1]],
+        });
+        github.openPullRequest.mockResolvedValue(pullRequest(99));
+
+        const boardDeployTrain = new BoardDeployTrain({ ...options, log });
+
+        await boardDeployTrain.board(pullRequests);
+
+        expect(log).toHaveBeenCalledWith('Could not merge #2, skipping it');
+        expect(addedLabels()).toEqual([[1, 'On Deploy Train'], [3, 'On Deploy Train']]);
+    });
+
     it('skips every PR that conflicts in a single pass', async () => {
         const pullRequests = [1, 2, 3, 4].map(pullRequest);
         github.createMergedBranch.mockResolvedValue({
             mergedPullRequests: [pullRequests[0], pullRequests[2]],
             conflictingPullRequests: [pullRequests[1], pullRequests[3]],
+            failedPullRequests: [],
         });
         github.openPullRequest.mockResolvedValue(pullRequest(99));
 
@@ -166,6 +186,7 @@ describe('merge conflicts', () => {
         github.createMergedBranch.mockResolvedValue({
             mergedPullRequests: [pullRequests[0]],
             conflictingPullRequests: [pullRequests[1]],
+            failedPullRequests: [],
         });
 
         const boardDeployTrain = new BoardDeployTrain({ ...options, log });
@@ -183,6 +204,7 @@ describe('merge conflicts', () => {
         github.createMergedBranch.mockResolvedValue({
             mergedPullRequests: [],
             conflictingPullRequests: pullRequests,
+            failedPullRequests: [],
         });
 
         const boardDeployTrain = new BoardDeployTrain({ ...options, log });

@@ -42,6 +42,7 @@ beforeEach(() => {
     github.createMergedBranch.mockImplementation(async ({ pullRequests }) => ({
         mergedPullRequests: pullRequests,
         conflictingPullRequests: [],
+        failedPullRequests: [],
     }));
     log = jest.fn();
     github.openPullRequest.mockResolvedValue(pullRequest(99));
