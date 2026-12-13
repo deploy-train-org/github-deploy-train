@@ -20,7 +20,9 @@ const github = {
     listMergedPullRequests: jest.fn(),
     closeOpenPullRequests: jest.fn(),
     deleteBranch: jest.fn(),
-    createMergedBranch: jest.fn(),
+    getBranchSha: jest.fn(),
+    createBranch: jest.fn(),
+    mergeCommitIntoBranch: jest.fn(),
     enableAutoMergePullRequest: jest.fn(),
     openPullRequest: jest.fn(),
     addLabelToPullRequest: jest.fn(),
@@ -39,11 +41,12 @@ let log;
 
 beforeEach(() => {
     jest.resetAllMocks();
-    github.createMergedBranch.mockImplementation(async ({ pullRequests }) => ({
-        mergedPullRequests: pullRequests,
-        conflictingPullRequests: [],
-        failedMerges: [],
-    }));
+    github.getBranchSha.mockResolvedValue('base-sha');
+    github.mergeCommitIntoBranch.mockResolvedValue({
+        merged: true,
+        conflicts: false,
+        error: null,
+    });
     log = jest.fn();
     github.openPullRequest.mockResolvedValue(pullRequest(99));
     github.closeOpenPullRequests.mockResolvedValue([]);
@@ -66,8 +69,14 @@ it('splits the PRs found in the merge commits into the decouple factor number of
     expect(github.deleteBranch).toHaveBeenCalledWith('deploy-train-to-main/prs-1-2-3-4-5');
     expect(github.removeLabelFromPullRequest).toHaveBeenCalledTimes(5);
     expect(github.addLabelToPullRequest).toHaveBeenCalledTimes(5);
-    const groups = github.createMergedBranch.mock.calls.map(([call]) => call.pullRequests.map(item => item.getNumber()));
-    expect(groups).toEqual([[1, 2, 3], [4, 5]]);
+    expect(github.createBranch).toHaveBeenCalledTimes(2);
+    expect(github.mergeCommitIntoBranch.mock.calls.map(([call]) => call.sha)).toEqual([
+        'sha-1',
+        'sha-2',
+        'sha-3',
+        'sha-4',
+        'sha-5',
+    ]);
     const titles = github.openPullRequest.mock.calls.map(([call]) => call.pullRequestTitle);
     expect(titles).toEqual(['Train title (1/2)', 'Train title (2/2)']);
     expect(log).toHaveBeenCalledWith('Decoupling deploy-train-to-main/prs-1-2-3-4-5');
@@ -103,7 +112,7 @@ it('never makes more groups than PRs', async () => {
 
     await decoupleDeployTrain.decouple();
 
-    expect(github.deleteBranch).toHaveBeenCalledTimes(1);
+    expect(github.deleteBranch).toHaveBeenCalledTimes(3);
     expect(github.enableAutoMergePullRequest).toHaveBeenCalledTimes(2);
     expect(log).toHaveBeenCalledWith('Decoupling deploy-train-to-main/prs-1-2-3-4-5');
 });
