@@ -47,3 +47,13 @@ it('decouples a failed train', async () => {
     });
     expect(decouple).toHaveBeenCalledTimes(1);
 });
+
+it('passes no failed train branch when the input is blank', async () => {
+    core.getInput.mockImplementation(name => inputs[name] === inputs['failed-train-branch'] ? '' : inputs[name]);
+
+    await runDecoupleDeployTrain();
+
+    expect(DecoupleDeployTrain).toHaveBeenCalledWith(expect.objectContaining({
+        failedTrainBranch: null,
+    }));
+});

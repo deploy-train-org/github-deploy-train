@@ -4,9 +4,10 @@ on:
   workflow_call:
     inputs:
       failed-train-branch:
-        description: Branch of the train that failed
+        description: Branch of the train that failed, blank to decouple the open trains whose checks failed
         type: string
-        required: true
+        required: false
+        default: ''
     secrets:
       token:
         description: Personal access token with read and write on contents, pull requests and workflows

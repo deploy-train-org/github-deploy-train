@@ -22,12 +22,10 @@ jobs:
   main-decouple-deploy-train:
     name: Main Decouple Deploy Train
     needs: main-validate
-    if: failure() && startsWith(github.head_ref, 'deploy-train-to-')
+    if: failure() && github.event_name == 'pull_request'
     permissions:
       contents: write
       pull-requests: write
     uses: ./.github/workflows/main-decouple-deploy-train.yml
-    with:
-      failed-train-branch: ${{ github.head_ref }}
     secrets:
       token: ${{ secrets.DEPLOY_TRAIN_TOKEN }}

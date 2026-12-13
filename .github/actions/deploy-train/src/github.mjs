@@ -133,6 +133,23 @@ export default class GitHub {
     }
 
     /**
+     * Tells whether a check run of a commit has failed or timed out.
+     *
+     * @param {string} sha Commit SHA.
+     * @returns {Promise<boolean>}
+     */
+    async hasFailedCheck(sha) {
+        const { data } = await this.#octokit.rest.checks.listForRef({
+            owner: this.#owner,
+            repo: this.#repo,
+            ref: sha,
+            per_page: 100,
+        });
+
+        return data.check_runs.some(checkRun => checkRun.conclusion === 'failure' || checkRun.conclusion === 'timed_out');
+    }
+
+    /**
      * Gets the commit a branch points to.
      *
      * @param {string} branch Branch name.
