@@ -58,7 +58,8 @@ jobs:
 
     with:
       base-branch: main
-      pull-request-title: Deploy Train To Main
+      depart-pull-request-title: Deploy Train To Main
+      decouple-pull-request-title: Decoupled Deploy Train To Main
       max-pull-requests: 10
       max-wait-minutes: 0
 

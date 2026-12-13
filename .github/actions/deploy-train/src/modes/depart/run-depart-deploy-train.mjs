@@ -13,7 +13,7 @@ export default async function runDepartDeployTrain() {
     const departDeployTrain = new DepartDeployTrain({
         github: new GitHub(getRequiredInput('token')),
         label: getRequiredInput('label'),
-        pullRequestTitle: getRequiredInput('pull-request-title'),
+        pullRequestTitle: getRequiredInput('depart-pull-request-title'),
         baseBranch: getRequiredInput('base-branch'),
         maxPullRequests: Number(getRequiredInput('max-pull-requests')),
         maxWaitMinutes: Number(getRequiredInput('max-wait-minutes')),

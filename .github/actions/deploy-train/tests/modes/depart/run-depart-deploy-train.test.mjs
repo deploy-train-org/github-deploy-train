@@ -19,7 +19,7 @@ const { default: runDepartDeployTrain } = await import('../../../src/modes/depar
 const inputs = {
     token: 'token',
     label: 'Ready',
-    'pull-request-title': 'Train',
+    'depart-pull-request-title': 'Train',
     'base-branch': 'main',
     'max-pull-requests': '5',
     'max-wait-minutes': '2',

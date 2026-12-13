@@ -7,8 +7,12 @@ on:
         description: Base branch of the PRs, the branch the trains merge into
         type: string
         required: true
-      pull-request-title:
+      depart-pull-request-title:
         description: Title of the PRs opened from the deploy train branches
+        type: string
+        required: true
+      decouple-pull-request-title:
+        description: Title of the PRs opened from the decoupled deploy train branches
         type: string
         required: true
       max-pull-requests:
@@ -60,7 +64,6 @@ jobs:
           mode: clear-labels
           token: ${{ secrets.token }}
           base-branch: ${{ inputs.base-branch }}
-          pull-request-title: ${{ inputs.pull-request-title }}
 
       - name: Recall Conflicting Trains
         if: ${{ !cancelled() }}
@@ -69,7 +72,6 @@ jobs:
           mode: recall
           token: ${{ secrets.token }}
           base-branch: ${{ inputs.base-branch }}
-          pull-request-title: ${{ inputs.pull-request-title }}
 
       - name: Decouple Failed Trains
         if: ${{ !cancelled() }}
@@ -78,7 +80,7 @@ jobs:
           mode: decouple
           token: ${{ secrets.token }}
           base-branch: ${{ inputs.base-branch }}
-          pull-request-title: Decoupled ${{ inputs.pull-request-title }}
+          decouple-pull-request-title: ${{ inputs.decouple-pull-request-title }}
 
       - name: Depart Deploy Train
         if: ${{ !cancelled() }}
@@ -87,6 +89,6 @@ jobs:
           mode: depart
           token: ${{ secrets.token }}
           base-branch: ${{ inputs.base-branch }}
-          pull-request-title: ${{ inputs.pull-request-title }}
+          depart-pull-request-title: ${{ inputs.depart-pull-request-title }}
           max-pull-requests: ${{ inputs.max-pull-requests }}
           max-wait-minutes: ${{ inputs.max-wait-minutes }}

@@ -13,7 +13,7 @@ export default async function runDecoupleDeployTrain() {
     const decoupleDeployTrain = new DecoupleDeployTrain({
         github: new GitHub(getRequiredInput('token')),
         baseBranch: getRequiredInput('base-branch'),
-        pullRequestTitle: getRequiredInput('pull-request-title'),
+        pullRequestTitle: getRequiredInput('decouple-pull-request-title'),
         decoupleFactor: Number(getRequiredInput('decouple-factor')),
         log: core.info,
     });
