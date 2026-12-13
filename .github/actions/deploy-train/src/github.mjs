@@ -51,6 +51,20 @@ export default class GitHub {
     #mergeabilityMaxDelayMilliseconds = 15 * 1000;
 
     /**
+     * How many times to try to merge a PR into a branch before leaving it out.
+     *
+     * @type {number}
+     */
+    #mergeMaxAttempts = 3;
+
+    /**
+     * Milliseconds before the second try to merge a PR, doubled before each next try.
+     *
+     * @type {number}
+     */
+    #mergeInitialDelayMilliseconds = 1000;
+
+    /**
      * Creates the client and reads the current repository.
      *
      * @param {string} token Token with access to the repository.
@@ -127,8 +141,8 @@ export default class GitHub {
      * @param {string} options.branch Name of the new branch.
      * @param {PullRequest[]} options.pullRequests PRs to merge.
      * @param {number} options.minimumPullRequests Fewest PRs that must merge for the branch to be kept.
-     * @returns {Promise<{ mergedPullRequests: PullRequest[], conflictingPullRequests: PullRequest[] }>} The PRs that merged and the PRs that conflict.
-     * The branch is kept when PRs conflict, since a conflict leaves it untouched.
+     * @returns {Promise<{ mergedPullRequests: PullRequest[], conflictingPullRequests: PullRequest[], failedPullRequests: PullRequest[] }>} The PRs that merged, the PRs that conflict and the PRs that could not be merged.
+     * The branch is kept when PRs conflict or fail, since neither leaves it changed.
      */
     async createMergedBranch({
         baseBranch,
@@ -518,44 +532,86 @@ export default class GitHub {
      * @param {object} options
      * @param {string} options.branch Branch receiving the merges.
      * @param {PullRequest[]} options.pullRequests PRs to merge.
-     * @returns {Promise<{ mergedPullRequests: PullRequest[], conflictingPullRequests: PullRequest[] }>} The PRs that merged and the PRs that conflict.
-     * A conflict leaves the branch untouched, so the next PRs are still merged and each one only meets the PRs that merged before it.
+     * @returns {Promise<{ mergedPullRequests: PullRequest[], conflictingPullRequests: PullRequest[], failedPullRequests: PullRequest[] }>} The PRs that merged, the PRs that conflict and the PRs that could not be merged.
+     * A conflict or a failure leaves the branch untouched, so the next PRs are still merged and each one only meets the PRs that merged before it.
+     * @throws {Error} The error of the first PR when none of the PRs could be merged, which points to GitHub being unavailable and not to a bad PR.
      */
     async #mergePullRequests({
         branch,
         pullRequests,
     }) {
-        const mergedPullRequests = [];
-        const conflictingPullRequests = [];
+        const mergeResults = [];
 
         for (const pullRequest of pullRequests) {
-            const { conflicts } = await this.#mergePullRequest({
+            const mergeResult = await this.#mergePullRequest({
                 branch,
                 pullRequest,
             });
 
-            if (conflicts) {
-                conflictingPullRequests.push(pullRequest);
-            } else {
-                mergedPullRequests.push(pullRequest);
-            }
+            mergeResults.push({
+                pullRequest,
+                ...mergeResult,
+            });
+        }
+
+        const failedResults = mergeResults.filter(({ failed }) => failed);
+
+        if (failedResults.length > 0 && failedResults.length === pullRequests.length) {
+            throw failedResults[0].error;
         }
 
         return {
-            mergedPullRequests,
-            conflictingPullRequests,
+            mergedPullRequests: mergeResults
+                .filter(({ conflicts, failed }) => !conflicts && !failed)
+                .map(({ pullRequest }) => pullRequest),
+            conflictingPullRequests: mergeResults
+                .filter(({ conflicts }) => conflicts)
+                .map(({ pullRequest }) => pullRequest),
+            failedPullRequests: failedResults.map(({ pullRequest }) => pullRequest),
         };
     }
 
     /**
-     * Merges one PR into a branch.
+     * Merges one PR into a branch, trying again when the merge fails for any other reason than a conflict.
+     * Merging the same commit again is safe, so a merge whose answer was lost is not applied twice.
      *
      * @param {object} options
      * @param {string} options.branch Branch receiving the merge.
      * @param {PullRequest} options.pullRequest PR to merge.
-     * @returns {Promise<{ conflicts: boolean }>} Whether the PR conflicts with the branch.
+     * @returns {Promise<{ conflicts: boolean, failed: boolean, error: Error | null }>} Whether the PR conflicts with the branch, whether it could not be merged and the last error.
      */
     async #mergePullRequest({
+        branch,
+        pullRequest,
+    }) {
+        for (let attemptNumber = 1; attemptNumber < this.#mergeMaxAttempts; attemptNumber++) {
+            const mergeResult = await this.#tryToMergePullRequest({
+                branch,
+                pullRequest,
+            });
+
+            if (!mergeResult.failed) {
+                return mergeResult;
+            }
+
+            await sleep(this.#mergeInitialDelayMilliseconds * 2 ** (attemptNumber - 1));
+        }
+
+        return this.#tryToMergePullRequest({
+            branch,
+            pullRequest,
+        });
+    }
+
+    /**
+     * Merges one PR into a branch once.
+     *
+     * @param {object} options
+     * @param {string} options.branch Branch receiving the merge.
+     * @param {PullRequest} options.pullRequest PR to merge.
+     * @returns {Promise<{ conflicts: boolean, failed: boolean, error: Error | null }>} Whether the PR conflicts with the branch, whether the merge failed and its error.
+     */
+    async #tryToMergePullRequest({
         branch,
         pullRequest,
     }) {
@@ -568,13 +624,13 @@ export default class GitHub {
                 commit_message: `Merge #${pullRequest.getNumber()} ${pullRequest.getTitle()}`,
             });
 
-            return { conflicts: false };
+            return { conflicts: false, failed: false, error: null };
         } catch (error) {
             if (error.status === 409) {
-                return { conflicts: true };
+                return { conflicts: true, failed: false, error: null };
             }
 
-            throw error;
+            return { conflicts: false, failed: true, error };
         }
     }
 
