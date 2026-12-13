@@ -98,7 +98,7 @@ it('creates the train branch and PR for several PRs', async () => {
     expect(github.openPullRequest).toHaveBeenCalledWith({
         head: trainBranch,
         baseBranch: 'main',
-        pullRequestTitle: 'Train',
+        pullRequestTitle: 'Train - 3 PR(s)',
         pullRequestBody: '- #1\n- #2\n- #3',
     });
     expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith('node-99');

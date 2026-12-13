@@ -78,7 +78,7 @@ export default class BoardDeployTrain {
      * @param {object} options
      * @param {GitHub} options.github GitHub API client.
      * @param {string} options.baseBranch Base branch of the PRs.
-     * @param {string} options.pullRequestTitle Title of the train PR.
+     * @param {string} options.pullRequestTitle Start of the title of the train PR, which gets the number of PRs as a suffix such as - 3 PR(s).
      * @param {string | null} options.pullRequestHeader Line that opens the body of the train PR, or null for none.
      * @param {(message: string) => void} options.log Logs a message.
      * @throws {TypeError} When the base branch or the title is blank.
@@ -290,7 +290,7 @@ export default class BoardDeployTrain {
     }
 
     /**
-     * Opens the PR of the train, listing the numbers of the boarded PRs in its body.
+     * Opens the PR of the train, counting the boarded PRs in its title and listing their numbers in its body.
      *
      * @param {object} options
      * @param {string} options.branch Branch of the train.
@@ -305,11 +305,13 @@ export default class BoardDeployTrain {
             .map(pullRequest => `- #${pullRequest.getNumber()}`)
             .join('\n');
 
+        const pullRequestTitle = `${this.#pullRequestTitle} - ${pullRequests.length} PR(s)`;
+
         if (this.#pullRequestHeader === null) {
             return this.#github.openPullRequest({
                 head: branch,
                 baseBranch: this.#baseBranch,
-                pullRequestTitle: this.#pullRequestTitle,
+                pullRequestTitle: pullRequestTitle,
                 pullRequestBody: pullRequestList,
             });
         }
@@ -317,7 +319,7 @@ export default class BoardDeployTrain {
         return this.#github.openPullRequest({
             head: branch,
             baseBranch: this.#baseBranch,
-            pullRequestTitle: this.#pullRequestTitle,
+            pullRequestTitle,
             pullRequestBody: `${this.#pullRequestHeader}\n\n${pullRequestList}`,
         });
     }

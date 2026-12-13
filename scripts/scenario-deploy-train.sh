@@ -40,7 +40,7 @@ trainNumber=$(trainPullRequestNumber "$trainBranch")
 
 expect "train carries exactly $quantity PRs and no stranger" 60 trainHasSize "$trainBranch" "$quantity"
 expectOutput "exactly one train lists these PRs" 0 1 countTrainsListingAny "${numbers[@]}"
-expectOutput "train PR is titled '$trainTitle'" 60 "$trainTitle" pullRequestField "$trainNumber" title
+expectOutput "train PR is titled '$trainTitle - $quantity PR(s)'" 60 "$trainTitle - $quantity PR(s)" pullRequestField "$trainNumber" title
 expectOutput "train PR targets $baseBranch" 60 "$baseBranch" pullRequestField "$trainNumber" baseRefName
 expect "train PR has auto merge enabled" 120 hasAutoMerge "$trainNumber"
 expect "train has one merge commit per PR ($quantity)" 60 hasMergeCommits "$trainBranch" "$quantity"

@@ -466,10 +466,10 @@ pullRequestState()
     pullRequestField "$1" state
 }
 
-# Succeeds when the title of the PR starts with the prefix and ends with the position of the train, such as (1/2).
+# Succeeds when the title of the PR starts with the prefix and ends with the position of the train, such as - 1 of 2 - 3 PR(s).
 titleIsDecoupled()
 {
-    [[ "$(pullRequestField "$1" title)" =~ ^Decoupled\ Deploy\ Train\ To\ [A-Za-z]+\ \([0-9]+/[0-9]+\)$ ]]
+    [[ "$(pullRequestField "$1" title)" =~ ^Decoupled\ Deploy\ Train\ To\ [A-Za-z]+\ -\ [0-9]+\ of\ [0-9]+\ -\ [0-9]+\ PR\(s\)$ ]]
 }
 
 # Prints the number of the newest merged train that lists the given PR, and fails when there is none.
