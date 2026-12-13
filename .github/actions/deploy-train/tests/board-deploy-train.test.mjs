@@ -54,14 +54,11 @@ const conflicting = {
     error: null,
 };
 
-const trainBranch = 'deploy-train-to-main/2026-12-12T20-30-15-123Z';
-
-afterEach(() => {
-    jest.useRealTimers();
-});
+const trainBranch = 'deploy-train-to-main/prs-1-2-3';
+const pairTrainBranch = 'deploy-train-to-main/prs-1-2';
+const singleTrainBranch = 'deploy-train-to-main/prs-1';
 
 beforeEach(() => {
-    jest.useFakeTimers({ now: new Date('2026-12-12T20:30:15.123Z') });
     jest.resetAllMocks();
     log = jest.fn();
     github.getBranchSha.mockResolvedValue('base-sha');
@@ -78,7 +75,7 @@ it('enables auto merge directly for a single PR', async () => {
         failedPullRequests: [],
     });
     expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith('node-1');
-    expect(github.deleteBranch).toHaveBeenCalledWith(trainBranch);
+    expect(github.deleteBranch).toHaveBeenCalledWith(singleTrainBranch);
     expect(log).toHaveBeenCalledWith('No train needed for #1');
 });
 
@@ -222,7 +219,7 @@ describe('merge conflicts', () => {
             pullRequestUrl: 'https://example.com/1',
             failedPullRequests: [],
         });
-        expect(github.deleteBranch).toHaveBeenCalledWith(trainBranch);
+        expect(github.deleteBranch).toHaveBeenCalledWith(pairTrainBranch);
         expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith('node-1');
         expect(github.openPullRequest).not.toHaveBeenCalled();
         expect(github.addLabelToPullRequest).not.toHaveBeenCalled();
@@ -237,7 +234,7 @@ describe('merge conflicts', () => {
         const result = await boardDeployTrain.board(pullRequests);
 
         expect(result).toEqual({ failedPullRequests: [] });
-        expect(github.deleteBranch).toHaveBeenCalledWith(trainBranch);
+        expect(github.deleteBranch).toHaveBeenCalledWith(pairTrainBranch);
         expect(log).toHaveBeenCalledWith('No PR left to board');
     });
 
@@ -267,27 +264,26 @@ describe('train that conflicts right after opening', () => {
             .mockResolvedValueOnce(pullRequest(98, { mergeable: false }))
             .mockResolvedValueOnce(pullRequest(99));
 
-        github.createBranch.mockImplementationOnce(async () => {
-            jest.setSystemTime(new Date('2026-12-12T20:30:15.124Z'));
-        });
-
         const boardDeployTrain = new BoardDeployTrain({ ...options, log });
 
         const result = await boardDeployTrain.board(pullRequests);
 
         const branches = github.createBranch.mock.calls.map(([call]) => call.branch);
-        expect(branches[0]).not.toBe(branches[1]);
+        expect(branches).toEqual([
+            pairTrainBranch,
+            pairTrainBranch,
+        ]);
         expect(github.closeOpenPullRequests).toHaveBeenCalledWith({
-            branch: trainBranch,
+            branch: pairTrainBranch,
             comment: 'This deploy train conflicts with the base branch, so it was recalled.',
         });
-        expect(github.deleteBranch).toHaveBeenCalledWith(trainBranch);
+        expect(github.deleteBranch).toHaveBeenCalledWith(pairTrainBranch);
         expect(github.createBranch).toHaveBeenCalledTimes(2);
         expect(github.enableAutoMergePullRequest).toHaveBeenCalledTimes(1);
         expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith('node-99');
         expect(addedLabels()).toEqual([[1, 'On Deploy Train'], [2, 'On Deploy Train']]);
         expect(result.pullRequestUrl).toBe('https://example.com/99');
-        expect(log).toHaveBeenCalledWith(`Recalled ${trainBranch} right after opening, it conflicts with main`);
+        expect(log).toHaveBeenCalledWith(`Recalled ${pairTrainBranch} right after opening, it conflicts with main`);
     });
 });
 
@@ -309,8 +305,8 @@ describe('train that keeps conflicting right after opening', () => {
 });
 
 it.each([
-    ['deploy-train-to-main/2026-12-12T20-30-15-123Z', 'main', true],
-    ['deploy-train-to-qa/2026-12-12T20-30-15-123Z', 'main', false],
+    ['deploy-train-to-main/prs-1-2-3', 'main', true],
+    ['deploy-train-to-qa/prs-1-2-3', 'main', false],
     ['test/scenario-1234', 'main', false],
 ])('tells whether %s is a train branch of %s: %s', (branch, baseBranch, expected) => {
     expect(BoardDeployTrain.isTrainBranch({

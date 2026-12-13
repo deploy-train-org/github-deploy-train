@@ -117,7 +117,7 @@ export default class BoardDeployTrain {
      */
     async board(pullRequests) {
         for (let attemptNumber = 1; attemptNumber <= this.#maxAttempts; attemptNumber++) {
-            const deployTrainBranch = this.#createBranchName();
+            const deployTrainBranch = this.#createBranchName(pullRequests);
 
             const baseSha = await this.#github.getBranchSha(this.#baseBranch);
 
@@ -284,14 +284,17 @@ export default class BoardDeployTrain {
     }
 
     /**
-     * Names a train branch after the base branch and the current time, which makes the name unique among the trains of a base branch.
+     * Names a train branch after the base branch and the numbers of the PRs to board.
      *
+     * @param {PullRequest[]} pullRequests PRs to board.
      * @returns {string}
      */
-    #createBranchName() {
-        const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+    #createBranchName(pullRequests) {
+        const numbers = pullRequests
+            .map(pullRequest => pullRequest.getNumber())
+            .join('-');
 
-        return `${BoardDeployTrain.#branchPrefix}${this.#baseBranch}/${timestamp}`;
+        return `${BoardDeployTrain.#branchPrefix}${this.#baseBranch}/prs-${numbers}`;
     }
 
     /**
