@@ -19,7 +19,7 @@ const { default: runClearDeployTrainLabels } = await import('../../../src/modes/
 
 const inputs = {
     token: 'token',
-    'pull-request-number': '42',
+    'base-branch': 'main',
 };
 
 beforeEach(() => {
@@ -30,12 +30,13 @@ beforeEach(() => {
     });
 });
 
-it('clears the deploy train labels of a PR', async () => {
+it('clears the deploy train labels of the closed PRs', async () => {
     await runClearDeployTrainLabels();
 
     expect(ClearDeployTrainLabels).toHaveBeenCalledWith({
         github: expect.any(GitHub),
+        baseBranch: 'main',
         log: core.info,
     });
-    expect(clearLabels).toHaveBeenCalledWith(42);
+    expect(clearLabels).toHaveBeenCalledTimes(1);
 });

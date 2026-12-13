@@ -115,6 +115,29 @@ export default class GitHub {
     }
 
     /**
+     * Lists the numbers of the closed PRs of a base branch that have a label, merged ones included.
+     *
+     * @param {object} criteria
+     * @param {string} criteria.baseBranch Base branch of the PRs.
+     * @param {string} criteria.label Label the PRs must have.
+     * @returns {Promise<number[]>}
+     */
+    async listClosedPullRequestNumbers({
+        baseBranch,
+        label,
+    }) {
+        const query = GitHubSearchQuery.ofClosedPullRequests({
+            owner: this.#owner,
+            repo: this.#repo,
+            baseBranch,
+        }).withLabel(label);
+
+        const items = await this.#searchPullRequests(query.toString());
+
+        return items.map(item => item.number);
+    }
+
+    /**
      * Lists the open PRs of a base branch.
      *
      * @param {string} baseBranch Base branch of the PRs.

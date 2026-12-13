@@ -43,6 +43,16 @@ it('does not change the earlier query when a qualifier is added', () => {
     expect(query.toString()).toBe('repo:octo/train is:pr is:open base:main');
 });
 
+it('starts with the closed PRs of the base branch', () => {
+    const query = GitHubSearchQuery.ofClosedPullRequests({
+        owner: 'octo',
+        repo: 'train',
+        baseBranch: 'main',
+    });
+
+    expect(query.toString()).toBe('repo:octo/train is:pr is:closed base:main');
+});
+
 it.each([
     ['owner', 'Owner cannot be blank'],
     ['repo', 'Repo cannot be blank'],

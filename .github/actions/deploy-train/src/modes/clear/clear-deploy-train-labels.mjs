@@ -1,7 +1,7 @@
 import BoardDeployTrain from '../../board-deploy-train.mjs';
 
 /**
- * Removes the deploy train labels from a PR that is no longer open, so that reopening it does not board it by itself or keep it off the trains.
+ * Removes the deploy train labels from the PRs that are no longer open, so that reopening one does not board it by itself or keep it off the trains.
  */
 export default class ClearDeployTrainLabels {
     /**
@@ -10,6 +10,13 @@ export default class ClearDeployTrainLabels {
      * @type {GitHub}
      */
     #github;
+
+    /**
+     * Base branch of the PRs.
+     *
+     * @type {string}
+     */
+    #baseBranch;
 
     /**
      * Logs a message.
@@ -23,30 +30,44 @@ export default class ClearDeployTrainLabels {
      *
      * @param {object} options
      * @param {GitHub} options.github GitHub API client.
+     * @param {string} options.baseBranch Base branch of the PRs.
      * @param {(message: string) => void} options.log Logs a message.
+     * @throws {TypeError} When the base branch is blank.
      */
     constructor({
         github,
+        baseBranch,
         log,
     }) {
+        if (!baseBranch) {
+            throw new TypeError('Base branch cannot be blank');
+        }
+
         this.#github = github;
+        this.#baseBranch = baseBranch;
         this.#log = log;
     }
 
     /**
-     * Removes every deploy train label from a PR.
+     * Removes each deploy train label from the closed PRs that still have it.
      *
-     * @param {number} pullRequestNumber Pull request number.
      * @returns {Promise<void>}
      */
-    async clearLabels(pullRequestNumber) {
+    async clearLabels() {
         for (const label of [BoardDeployTrain.readyLabel, BoardDeployTrain.boardedLabel]) {
-            await this.#github.removeLabelFromPullRequest({
-                number: pullRequestNumber,
+            const numbers = await this.#github.listClosedPullRequestNumbers({
+                baseBranch: this.#baseBranch,
                 label,
             });
-        }
 
-        this.#log(`Cleared the deploy train labels of #${pullRequestNumber}`);
+            for (const number of numbers) {
+                await this.#github.removeLabelFromPullRequest({
+                    number,
+                    label,
+                });
+
+                this.#log(`Cleared ${label} from #${number}`);
+            }
+        }
     }
 }

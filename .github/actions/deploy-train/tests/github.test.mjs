@@ -104,6 +104,25 @@ describe('searchPullRequests', () => {
     });
 });
 
+describe('listClosedPullRequestNumbers', () => {
+    it('lists the numbers of the closed PRs that have the label', async () => {
+        octokit.rest.search.issuesAndPullRequests.mockResolvedValue({
+            data: { items: [{ number: 4 }, { number: 9 }] },
+        });
+
+        const result = await gitHub.listClosedPullRequestNumbers({
+            baseBranch: 'main',
+            label: 'Ready',
+        });
+
+        expect(result).toEqual([4, 9]);
+        expect(octokit.rest.search.issuesAndPullRequests).toHaveBeenCalledWith({
+            q: 'repo:octo/train is:pr is:closed base:main label:"Ready"',
+            per_page: 100,
+        });
+    });
+});
+
 describe('listOpenPullRequests', () => {
     it('lists the open PRs of the base branch', async () => {
         octokit.rest.pulls.list.mockResolvedValue({ data: [{ number: 4 }, { number: 5 }] });
