@@ -310,15 +310,20 @@ export default class BoardDeployTrain {
             .map(pullRequest => `- #${pullRequest.getNumber()}`)
             .join('\n');
 
-        const pullRequestBody = this.#pullRequestHeader === null
-            ? pullRequestList
-            : `${this.#pullRequestHeader}\n\n${pullRequestList}`;
+        if (this.#pullRequestHeader === null) {
+            return this.#github.openPullRequest({
+                head: branch,
+                baseBranch: this.#baseBranch,
+                pullRequestTitle: this.#pullRequestTitle,
+                pullRequestBody: pullRequestList,
+            });
+        }
 
         return this.#github.openPullRequest({
             head: branch,
             baseBranch: this.#baseBranch,
             pullRequestTitle: this.#pullRequestTitle,
-            pullRequestBody,
+            pullRequestBody: `${this.#pullRequestHeader}\n\n${pullRequestList}`,
         });
     }
 }
