@@ -117,12 +117,12 @@ export default class BoardDeployTrain {
      */
     async board(pullRequests) {
         for (let attemptNumber = 1; attemptNumber <= this.#maxAttempts; attemptNumber++) {
-            const branch = this.#createBranchName();
+            const deployTrainBranch = this.#createBranchName();
 
             const baseSha = await this.#github.getBranchSha(this.#baseBranch);
 
             await this.#github.createBranch({
-                branch,
+                branch: deployTrainBranch,
                 sha: baseSha,
             });
 
@@ -131,13 +131,13 @@ export default class BoardDeployTrain {
 
             for (const pullRequest of pullRequests) {
                 const mergeResult = await this.#github.mergeCommitIntoBranch({
-                    branch,
+                    branch: deployTrainBranch,
                     sha: pullRequest.getSha(),
                     message: `Merge #${pullRequest.getNumber()} ${pullRequest.getTitle()}`,
                 });
 
                 if (mergeResult.merged) {
-                    this.#log(`Merged #${pullRequest.getNumber()} into ${branch}`);
+                    this.#log(`Merged #${pullRequest.getNumber()} into ${deployTrainBranch}`);
 
                     mergedPullRequests.push(pullRequest);
                 } else if (mergeResult.conflicts) {
@@ -150,7 +150,7 @@ export default class BoardDeployTrain {
             }
 
             if (mergedPullRequests.length < this.#minimumPullRequests) {
-                await this.#github.deleteBranch(branch);
+                await this.#github.deleteBranch(deployTrainBranch);
 
                 if (mergedPullRequests.length === 0) {
                     this.#log('No PR left to board');
@@ -166,15 +166,15 @@ export default class BoardDeployTrain {
                 };
             }
 
-            this.#log(`Branch ${branch} created with ${mergedPullRequests.length} PRs`);
+            this.#log(`Branch ${deployTrainBranch} created with ${mergedPullRequests.length} PRs`);
 
             const openedPullRequest = await this.#openTrainPullRequest({
-                branch,
+                branch: deployTrainBranch,
                 pullRequests: mergedPullRequests,
             });
 
             if (openedPullRequest.hasConflict()) {
-                await this.#recallConflictingTrain(branch);
+                await this.#recallConflictingTrain(deployTrainBranch);
 
                 continue;
             }
@@ -186,7 +186,7 @@ export default class BoardDeployTrain {
             this.#log(`PR opened: ${openedPullRequest.getUrl()}`);
 
             return {
-                branch,
+                branch: deployTrainBranch,
                 pullRequestUrl: openedPullRequest.getUrl(),
                 failedPullRequests,
             };
