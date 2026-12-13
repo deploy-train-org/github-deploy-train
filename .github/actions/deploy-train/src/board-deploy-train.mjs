@@ -108,7 +108,8 @@ export default class BoardDeployTrain {
     /**
      * Enables auto merge directly on a single PR or opens a train PR for several.
      * The train branch is built first, so a lone PR is boarded only after the branch is deleted.
-     * A PR that conflicts with the others is skipped, and the rest board without it.
+     * A PR that conflicts with the others, or that could not be merged, is logged and left out, and the rest board without it.
+     * The branch is deleted when fewer PRs than the minimum merged, since there is no train to carry them.
      * A train that conflicts with the base branch right after it opens is built again, up to a limit.
      *
      * @param {PullRequest[]} pullRequests PRs to board.
@@ -116,13 +117,34 @@ export default class BoardDeployTrain {
      */
     async board(pullRequests) {
         for (let attemptNumber = 1; attemptNumber <= this.#maxAttempts; attemptNumber++) {
-            const {
-                branch,
-                mergedPullRequests,
-                failedPullRequests,
-            } = await this.#createTrainBranch(pullRequests);
+            const branch = await this.#createBranchFromBase();
+
+            const mergedPullRequests = [];
+            const failedPullRequests = [];
+
+            for (const pullRequest of pullRequests) {
+                const mergeResult = await this.#github.mergeCommitIntoBranch({
+                    branch,
+                    sha: pullRequest.getSha(),
+                    message: `Merge #${pullRequest.getNumber()} ${pullRequest.getTitle()}`,
+                });
+
+                if (mergeResult.merged) {
+                    this.#log(`Merged #${pullRequest.getNumber()} into ${branch}`);
+
+                    mergedPullRequests.push(pullRequest);
+                } else if (mergeResult.conflicts) {
+                    this.#log(`Merge conflict on #${pullRequest.getNumber()}, skipping it`);
+                } else {
+                    this.#log(`Could not merge #${pullRequest.getNumber()}, skipping it: ${mergeResult.error.message}`);
+
+                    failedPullRequests.push(pullRequest);
+                }
+            }
 
             if (mergedPullRequests.length < this.#minimumPullRequests) {
+                await this.#github.deleteBranch(branch);
+
                 if (mergedPullRequests.length === 0) {
                     this.#log('No PR left to board');
 
@@ -281,51 +303,6 @@ export default class BoardDeployTrain {
         });
 
         return branch;
-    }
-
-    /**
-     * Creates the branch of the train with every PR merged into it.
-     *
-     * @param {PullRequest[]} pullRequests PRs to merge.
-     * @returns {Promise<{ branch: string, mergedPullRequests: PullRequest[], failedPullRequests: PullRequest[] }>} The branch name, the PRs that merged into it and the PRs that could not be merged.
-     * The PRs that conflict or could not be merged are logged and left out.
-     * The branch is deleted when fewer PRs than the minimum merged, since there is no train to carry them.
-     */
-    async #createTrainBranch(pullRequests) {
-        const branch = await this.#createBranchFromBase();
-
-        const mergedPullRequests = [];
-        const failedPullRequests = [];
-
-        for (const pullRequest of pullRequests) {
-            const mergeResult = await this.#github.mergeCommitIntoBranch({
-                branch,
-                sha: pullRequest.getSha(),
-                message: `Merge #${pullRequest.getNumber()} ${pullRequest.getTitle()}`,
-            });
-
-            if (mergeResult.merged) {
-                this.#log(`Merged #${pullRequest.getNumber()} into ${branch}`);
-
-                mergedPullRequests.push(pullRequest);
-            } else if (mergeResult.conflicts) {
-                this.#log(`Merge conflict on #${pullRequest.getNumber()}, skipping it`);
-            } else {
-                this.#log(`Could not merge #${pullRequest.getNumber()}, skipping it: ${mergeResult.error.message}`);
-
-                failedPullRequests.push(pullRequest);
-            }
-        }
-
-        if (mergedPullRequests.length < this.#minimumPullRequests) {
-            await this.#github.deleteBranch(branch);
-        }
-
-        return {
-            branch,
-            mergedPullRequests,
-            failedPullRequests,
-        };
     }
 
     /**
