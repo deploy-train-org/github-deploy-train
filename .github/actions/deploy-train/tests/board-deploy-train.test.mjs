@@ -265,10 +265,16 @@ describe('train that conflicts right after opening', () => {
             .mockResolvedValueOnce(pullRequest(98, { mergeable: false }))
             .mockResolvedValueOnce(pullRequest(99));
 
+        github.createBranch.mockImplementationOnce(async () => {
+            jest.setSystemTime(new Date('2026-12-12T20:30:15.124Z'));
+        });
+
         const boardDeployTrain = new BoardDeployTrain({ ...options, log });
 
         const result = await boardDeployTrain.board(pullRequests);
 
+        const branches = github.createBranch.mock.calls.map(([call]) => call.branch);
+        expect(branches[0]).not.toBe(branches[1]);
         expect(github.closeOpenPullRequests).toHaveBeenCalledWith({
             branch: trainBranch,
             comment: 'This deploy train conflicts with the base branch, so it was recalled.',
@@ -298,6 +304,17 @@ describe('train that keeps conflicting right after opening', () => {
         expect(github.addLabelToPullRequest).not.toHaveBeenCalled();
         expect(log).toHaveBeenCalledWith('Giving up, the train conflicted with main 3 times');
     });
+});
+
+it.each([
+    ['deploy-train-to-main/2026-12-12T20-30-15-123Z', 'main', true],
+    ['deploy-train-to-qa/2026-12-12T20-30-15-123Z', 'main', false],
+    ['test/scenario-1234', 'main', false],
+])('tells whether %s is a train branch of %s: %s', (branch, baseBranch, expected) => {
+    expect(BoardDeployTrain.isTrainBranch({
+        branch,
+        baseBranch,
+    })).toBe(expected);
 });
 
 describe('unboard', () => {

@@ -1,5 +1,4 @@
 import BoardDeployTrain from '../../board-deploy-train.mjs';
-import DeployTrainBranch from '../../deploy-train-branch.mjs';
 
 /**
  * Calls back the open trains that conflict with the base branch, so that their PRs can board again.
@@ -102,7 +101,7 @@ export default class RecallDeployTrain {
     async #listOpenTrainPullRequests() {
         const pullRequests = await this.#github.listOpenPullRequests(this.#baseBranch);
 
-        return pullRequests.filter(pullRequest => DeployTrainBranch.isTrainBranch({
+        return pullRequests.filter(pullRequest => BoardDeployTrain.isTrainBranch({
             branch: pullRequest.getBranch(),
             baseBranch: this.#baseBranch,
         }));

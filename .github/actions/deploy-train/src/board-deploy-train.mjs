@@ -1,9 +1,14 @@
-import DeployTrainBranch from './deploy-train-branch.mjs';
-
 /**
  * Boards PRs on a deploy train, enabling auto merge on them.
  */
 export default class BoardDeployTrain {
+    /**
+     * Start of the name of every train branch, followed by the base branch.
+     *
+     * @type {string}
+     */
+    static #branchPrefix = 'deploy-train-to-';
+
     /**
      * Label of the PRs that are ready to board a train.
      *
@@ -166,6 +171,21 @@ export default class BoardDeployTrain {
     }
 
     /**
+     * Tells whether a branch name is the name of a train branch of a base branch.
+     *
+     * @param {object} options
+     * @param {string} options.branch Branch name.
+     * @param {string} options.baseBranch Base branch of the train.
+     * @returns {boolean}
+     */
+    static isTrainBranch({
+        branch,
+        baseBranch,
+    }) {
+        return branch.startsWith(`${BoardDeployTrain.#branchPrefix}${baseBranch}/`);
+    }
+
+    /**
      * Marks the PRs as not on a train, so that they can board again.
      *
      * @param {object} options
@@ -235,6 +255,17 @@ export default class BoardDeployTrain {
     }
 
     /**
+     * Names a train branch after the base branch and the current time, which makes the name unique among the trains of a base branch.
+     *
+     * @returns {string}
+     */
+    #createBranchName() {
+        const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+
+        return `${BoardDeployTrain.#branchPrefix}${this.#baseBranch}/${timestamp}`;
+    }
+
+    /**
      * Creates the branch of the train with every PR merged into it.
      *
      * @param {PullRequest[]} pullRequests PRs to merge.
@@ -243,9 +274,7 @@ export default class BoardDeployTrain {
      * The branch is deleted when fewer PRs than the minimum merged, since there is no train to carry them.
      */
     async #createTrainBranch(pullRequests) {
-        const deployTrainBranch = new DeployTrainBranch(this.#baseBranch);
-
-        const branch = deployTrainBranch.getName();
+        const branch = this.#createBranchName();
 
         const baseSha = await this.#github.getBranchSha(this.#baseBranch);
 
