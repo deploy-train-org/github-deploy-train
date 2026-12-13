@@ -156,20 +156,56 @@ export default class GitHub {
     }
 
     /**
-     * Tells whether a check run of a commit has failed or timed out.
+     * Tells whether a check that the PR requires has failed, timed out or errored on its head commit.
      *
-     * @param {string} sha Commit SHA.
+     * @param {string} pullRequestNodeId GraphQL node ID of the PR.
      * @returns {Promise<boolean>}
      */
-    async hasFailedCheck(sha) {
-        const { data } = await this.#octokit.rest.checks.listForRef({
-            owner: this.#owner,
-            repo: this.#repo,
-            ref: sha,
-            per_page: 100,
+    async hasFailedRequiredCheck(pullRequestNodeId) {
+        const graphqlQuery = `
+            query(
+                $pullRequestNodeId: ID!
+            ) {
+                node(id: $pullRequestNodeId) {
+                    ... on PullRequest {
+                        commits(last: 1) {
+                            nodes {
+                                commit {
+                                    statusCheckRollup {
+                                        contexts(first: 100) {
+                                            nodes {
+                                                ... on CheckRun {
+                                                    conclusion
+                                                    isRequired(pullRequestId: $pullRequestNodeId)
+                                                }
+                                                ... on StatusContext {
+                                                    state
+                                                    isRequired(pullRequestId: $pullRequestNodeId)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        `;
+
+        const { node } = await this.#octokit.graphql(graphqlQuery, {
+            pullRequestNodeId,
         });
 
-        return data.check_runs.some(checkRun => checkRun.conclusion === 'failure' || checkRun.conclusion === 'timed_out');
+        const { statusCheckRollup } = node.commits.nodes[0].commit;
+
+        if (statusCheckRollup === null) {
+            return false;
+        }
+
+        return statusCheckRollup.contexts.nodes.some(context => {
+            return context.isRequired && ['FAILURE', 'TIMED_OUT', 'ERROR'].includes(context.conclusion ?? context.state);
+        });
     }
 
     /**

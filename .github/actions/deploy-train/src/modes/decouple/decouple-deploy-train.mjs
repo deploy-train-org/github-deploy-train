@@ -122,14 +122,14 @@ export default class DecoupleDeployTrain {
 
     /**
      * Tells whether the PR of a train has failed.
-     * A train fails when a check of the PR failed, or when it has no auto merge and is out of the merge queue, which is where a train that failed in the queue ends.
+     * A train fails when a required check of the PR failed, or when it has no auto merge and is out of the merge queue, which is where a train that failed in the queue ends.
      * Every run of the deploy train is serialized, so no train is being opened and waiting for its auto merge at this point.
      *
      * @param {PullRequest} trainPullRequest PR of the train.
      * @returns {Promise<boolean>}
      */
     async #hasFailed(trainPullRequest) {
-        if (await this.#github.hasFailedCheck(trainPullRequest.getSha())) {
+        if (await this.#github.hasFailedRequiredCheck(trainPullRequest.getNodeId())) {
             return true;
         }
 
