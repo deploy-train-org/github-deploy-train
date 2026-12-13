@@ -63,7 +63,6 @@ it('enables auto merge directly for a single PR', async () => {
 
     expect(result).toEqual({ pullRequestUrl: 'https://example.com/1' });
     expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith('node-1');
-    expect(github.deleteBranch).toHaveBeenCalledWith(trainBranch);
     expect(log).toHaveBeenCalledWith('No train needed for #1');
 });
 
@@ -83,6 +82,7 @@ it('creates the train branch and PR for several PRs', async () => {
         baseBranch: 'main',
         branch: trainBranch,
         pullRequests,
+        minimumPullRequests: 2,
     });
     expect(github.openPullRequest).toHaveBeenCalledWith({
         head: trainBranch,
@@ -133,7 +133,6 @@ describe('merge conflicts', () => {
             pullRequestUrl: 'https://example.com/99',
         });
         expect(github.createMergedBranch).toHaveBeenCalledTimes(1);
-        expect(github.deleteBranch).not.toHaveBeenCalled();
         expect(github.openPullRequest).toHaveBeenCalledWith(expect.objectContaining({
             pullRequestBody: '- #1\n- #3',
         }));
@@ -174,7 +173,6 @@ describe('merge conflicts', () => {
         const result = await boardDeployTrain.board(pullRequests);
 
         expect(result).toEqual({ pullRequestUrl: 'https://example.com/1' });
-        expect(github.deleteBranch).toHaveBeenCalledWith(trainBranch);
         expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith('node-1');
         expect(github.openPullRequest).not.toHaveBeenCalled();
         expect(github.addLabelToPullRequest).not.toHaveBeenCalled();
@@ -192,7 +190,6 @@ describe('merge conflicts', () => {
         const result = await boardDeployTrain.board(pullRequests);
 
         expect(result).toEqual({});
-        expect(github.deleteBranch).toHaveBeenCalledWith(trainBranch);
         expect(log).toHaveBeenCalledWith('No PR left to board');
     });
 
@@ -203,7 +200,6 @@ describe('merge conflicts', () => {
 
         expect(result).toEqual({});
         expect(log).toHaveBeenCalledWith('No PR left to board');
-        expect(github.deleteBranch).toHaveBeenCalledWith(trainBranch);
     });
 
     it('rethrows an error of the merge', async () => {
