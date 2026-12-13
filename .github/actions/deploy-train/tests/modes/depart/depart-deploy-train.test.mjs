@@ -24,6 +24,7 @@ const github = {
     deleteBranch: jest.fn(),
     searchPullRequests: jest.fn(),
     enableAutoMergePullRequest: jest.fn(),
+    commentOnPullRequest: jest.fn(),
     openPullRequest: jest.fn(),
     addLabelToPullRequest: jest.fn(),
     removeLabelFromPullRequest: jest.fn(),

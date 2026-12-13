@@ -429,7 +429,7 @@ export default class GitHub {
         const openPullRequests = await this.#listOpenPullRequestsByBranch(branch);
 
         for (const pullRequest of openPullRequests) {
-            await this.#commentOnPullRequest({
+            await this.commentOnPullRequest({
                 number: pullRequest.number,
                 comment,
             });
@@ -529,7 +529,7 @@ export default class GitHub {
      * @param {string} options.comment Comment body.
      * @returns {Promise<void>}
      */
-    async #commentOnPullRequest({
+    async commentOnPullRequest({
         number,
         comment,
     }) {

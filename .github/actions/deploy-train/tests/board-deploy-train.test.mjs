@@ -23,6 +23,7 @@ const github = {
     mergeCommitIntoBranch: jest.fn(),
     deleteBranch: jest.fn(),
     enableAutoMergePullRequest: jest.fn(),
+    commentOnPullRequest: jest.fn(),
     openPullRequest: jest.fn(),
     closeOpenPullRequests: jest.fn(),
     addLabelToPullRequest: jest.fn(),
@@ -73,6 +74,10 @@ it('enables auto merge directly for a single PR', async () => {
     expect(github.createBranch).not.toHaveBeenCalled();
     expect(github.openPullRequest).not.toHaveBeenCalled();
     expect(github.addLabelToPullRequest).not.toHaveBeenCalled();
+    expect(github.commentOnPullRequest).toHaveBeenCalledWith({
+        number: 1,
+        comment: 'This PR boarded alone, so no deploy train was opened for it.',
+    });
     expect(log).toHaveBeenCalledWith('Boarding #1 alone');
 });
 
@@ -203,6 +208,10 @@ describe('merge conflicts', () => {
         await boardDeployTrain.board(pullRequests);
 
         expect(github.deleteBranch).toHaveBeenCalledWith(pairTrainBranch);
+        expect(github.commentOnPullRequest).toHaveBeenCalledWith({
+            number: 1,
+            comment: 'This PR boarded alone, so no deploy train was opened for it.',
+        });
         expect(log).toHaveBeenCalledWith('Boarding #1 alone');
         expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith('node-1');
         expect(github.openPullRequest).not.toHaveBeenCalled();
