@@ -1,0 +1,21 @@
+name: Main Dequeue Decouple Deploy Train Workflow
+
+on:
+  pull_request:
+    types:
+      - dequeued
+    branches:
+      - main
+
+jobs:
+  decouple-deploy-train:
+    name: Decouple Deploy Train
+    if: startsWith(github.head_ref, 'deploy-train-to-') && contains(fromJSON('["CI_FAILURE", "CI_TIMEOUT"]'), github.event.reason)
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/main-decouple-deploy-train.yml
+    with:
+      failed-train-branch: ${{ github.head_ref }}
+    secrets:
+      token: ${{ secrets.DEPLOY_TRAIN_TOKEN }}
