@@ -51,18 +51,18 @@ export default class GitHub {
     #mergeabilityMaxDelayMilliseconds = 15 * 1000;
 
     /**
-     * How many times to try to merge a PR into a branch before leaving it out.
+     * How many times a call to GitHub is tried when it fails with an error worth another try.
      *
      * @type {number}
      */
-    #mergeMaxAttempts = 3;
+    #retryMaxAttempts = 3;
 
     /**
-     * Milliseconds before the second try to merge a PR, doubled before each next try.
+     * Milliseconds before the second try of a call to GitHub, doubled before each next try.
      *
      * @type {number}
      */
-    #mergeInitialDelayMilliseconds = 1000;
+    #retryInitialDelayMilliseconds = 1000;
 
     /**
      * Creates the client and reads the current repository.
@@ -572,57 +572,26 @@ export default class GitHub {
     }
 
     /**
-     * Merges one PR into a branch, trying again when the merge fails for any other reason than a conflict.
+     * Merges one PR into a branch, trying again when GitHub fails for a reason that can pass.
      * Merging the same commit again is safe, so a merge whose answer was lost is not applied twice.
      *
      * @param {object} options
      * @param {string} options.branch Branch receiving the merge.
      * @param {PullRequest} options.pullRequest PR to merge.
-     * @returns {Promise<{ conflicts: boolean, failed: boolean, error: Error | null }>} Whether the PR conflicts with the branch, whether it could not be merged and the last error.
+     * @returns {Promise<{ conflicts: boolean, failed: boolean, error: Error | null }>} Whether the PR conflicts with the branch, whether it could not be merged and its error.
      */
     async #mergePullRequest({
         branch,
         pullRequest,
     }) {
-        for (let attemptNumber = 1; attemptNumber < this.#mergeMaxAttempts; attemptNumber++) {
-            const mergeResult = await this.#tryToMergePullRequest({
-                branch,
-                pullRequest,
-            });
-
-            if (!mergeResult.failed) {
-                return mergeResult;
-            }
-
-            await sleep(this.#mergeInitialDelayMilliseconds * 2 ** (attemptNumber - 1));
-        }
-
-        return this.#tryToMergePullRequest({
-            branch,
-            pullRequest,
-        });
-    }
-
-    /**
-     * Merges one PR into a branch once.
-     *
-     * @param {object} options
-     * @param {string} options.branch Branch receiving the merge.
-     * @param {PullRequest} options.pullRequest PR to merge.
-     * @returns {Promise<{ conflicts: boolean, failed: boolean, error: Error | null }>} Whether the PR conflicts with the branch, whether the merge failed and its error.
-     */
-    async #tryToMergePullRequest({
-        branch,
-        pullRequest,
-    }) {
         try {
-            await this.#octokit.rest.repos.merge({
+            await this.#retrying(() => this.#octokit.rest.repos.merge({
                 owner: this.#owner,
                 repo: this.#repo,
                 base: branch,
                 head: pullRequest.getSha(),
                 commit_message: `Merge #${pullRequest.getNumber()} ${pullRequest.getTitle()}`,
-            });
+            }));
 
             return { conflicts: false, failed: false, error: null };
         } catch (error) {
@@ -632,6 +601,48 @@ export default class GitHub {
 
             return { conflicts: false, failed: true, error };
         }
+    }
+
+    /**
+     * Runs a call to GitHub and runs it again, waiting longer each time, while it fails with an error that can pass.
+     *
+     * @template T
+     * @param {() => Promise<T>} action Call to GitHub.
+     * @returns {Promise<T>} What the call returns.
+     * @throws {Error} The error of the last try, or the first error that cannot pass.
+     */
+    async #retrying(action) {
+        for (let attemptNumber = 1; attemptNumber < this.#retryMaxAttempts; attemptNumber++) {
+            try {
+                return await action();
+            } catch (error) {
+                if (!this.#canPass(error)) {
+                    throw error;
+                }
+
+                await sleep(this.#retryInitialDelayMilliseconds * 2 ** (attemptNumber - 1));
+            }
+        }
+
+        return action();
+    }
+
+    /**
+     * Tells whether a failure of GitHub can pass by itself: no answer at all, a server error, too many requests or a rate limit.
+     *
+     * @param {Error & { status?: number }} error Error of a call to GitHub.
+     * @returns {boolean}
+     */
+    #canPass(error) {
+        if (!error.status) {
+            return true;
+        }
+
+        if (error.status >= 500 || error.status === 429) {
+            return true;
+        }
+
+        return error.status === 403 && /rate limit/i.test(error.message);
     }
 
     /**
