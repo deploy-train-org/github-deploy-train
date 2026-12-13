@@ -306,19 +306,13 @@ export default class BoardDeployTrain {
 
             if (mergeResult.merged) {
                 mergedPullRequests.push(pullRequest);
-
-                continue;
-            }
-
-            if (mergeResult.conflicts) {
+            } else if (mergeResult.conflicts) {
                 this.#log(`Merge conflict on #${pullRequest.getNumber()}, skipping it`);
+            } else {
+                this.#log(`Could not merge #${pullRequest.getNumber()}, skipping it: ${mergeResult.error.message}`);
 
-                continue;
+                failedPullRequests.push(pullRequest);
             }
-
-            this.#log(`Could not merge #${pullRequest.getNumber()}, skipping it: ${mergeResult.error.message}`);
-
-            failedPullRequests.push(pullRequest);
         }
 
         if (mergedPullRequests.length < this.#minimumPullRequests) {
