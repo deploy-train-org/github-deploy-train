@@ -115,7 +115,7 @@ export default class DepartDeployTrain {
     /**
      * Waits for eligible PRs, then boards them and departs.
      *
-     * @returns {Promise<{ pullRequests: PullRequest[], branch?: string, pullRequestUrl?: string, failedPullRequests: PullRequest[] }>} The PRs that were eligible, the train or lone PR that boarded, if any, and the PRs that could not be merged.
+     * @returns {Promise<void>}
      */
     async depart() {
         const {
@@ -130,28 +130,14 @@ export default class DepartDeployTrain {
         if (pullRequests.length === 0) {
             this.#log('No eligible PRs');
 
-            return {
-                pullRequests,
-                failedPullRequests: [],
-            };
+            return;
         }
 
         this.#log(`Departing, ${reason}`);
 
         const boardDeployTrain = this.#createBoardDeployTrain();
 
-        const {
-            branch,
-            pullRequestUrl,
-            failedPullRequests,
-        } = await boardDeployTrain.board(pullRequests);
-
-        return {
-            pullRequests,
-            branch,
-            pullRequestUrl,
-            failedPullRequests,
-        };
+        await boardDeployTrain.board(pullRequests);
     }
 
     /**

@@ -107,74 +107,80 @@ export default class BoardDeployTrain {
 
     /**
      * Enables auto merge directly on a single PR or opens a train PR for several.
-     * The train branch is built first, so a lone PR is boarded only after the branch is deleted.
+     * A single PR boards alone without a train branch.
      * A PR that conflicts with the others, or that could not be merged, is logged and left out, and the rest board without it.
      * The branch is deleted when fewer PRs than the minimum merged, since there is no train to carry them.
      * A train that conflicts with the base branch right after it opens is built again, up to a limit.
      *
      * @param {PullRequest[]} pullRequests PRs to board.
-     * @returns {Promise<{ branch?: string, pullRequestUrl?: string, failedPullRequests: PullRequest[] }>} The train or the lone PR that boarded, if any, and the PRs that could not be merged.
+     * @returns {Promise<void>}
      */
     async board(pullRequests) {
+        if (pullRequests.length === 0) {
+            this.#log('No PR to board');
+
+            return;
+        }
+
+        if (pullRequests.length === 1) {
+            await this.#boardAlone(pullRequests[0]);
+
+            return;
+        }
+
         for (let attemptNumber = 1; attemptNumber <= this.#maxAttempts; attemptNumber++) {
-            const branch = this.#createBranchName();
+            const deployTrainBranch = this.#createBranchName(pullRequests);
 
             const baseSha = await this.#github.getBranchSha(this.#baseBranch);
 
             await this.#github.createBranch({
-                branch,
+                branch: deployTrainBranch,
                 sha: baseSha,
             });
 
             const mergedPullRequests = [];
-            const failedPullRequests = [];
 
             for (const pullRequest of pullRequests) {
                 const mergeResult = await this.#github.mergeCommitIntoBranch({
-                    branch,
+                    branch: deployTrainBranch,
                     sha: pullRequest.getSha(),
                     message: `Merge #${pullRequest.getNumber()} ${pullRequest.getTitle()}`,
                 });
 
                 if (mergeResult.merged) {
-                    this.#log(`Merged #${pullRequest.getNumber()} into ${branch}`);
+                    this.#log(`Merged #${pullRequest.getNumber()} into ${deployTrainBranch}`);
 
                     mergedPullRequests.push(pullRequest);
                 } else if (mergeResult.conflicts) {
                     this.#log(`Merge conflict on #${pullRequest.getNumber()}, skipping it`);
                 } else {
                     this.#log(`Could not merge #${pullRequest.getNumber()}, skipping it: ${mergeResult.error.message}`);
-
-                    failedPullRequests.push(pullRequest);
                 }
             }
 
             if (mergedPullRequests.length < this.#minimumPullRequests) {
-                await this.#github.deleteBranch(branch);
+                await this.#github.deleteBranch(deployTrainBranch);
 
                 if (mergedPullRequests.length === 0) {
                     this.#log('No PR left to board');
 
-                    return { failedPullRequests };
+                    return;
                 }
 
-                const boardedAlone = await this.#boardAlone(mergedPullRequests[0]);
+                await this.#boardAlone(mergedPullRequests[0]);
 
-                return {
-                    ...boardedAlone,
-                    failedPullRequests,
-                };
+                return;
             }
 
-            this.#log(`Branch ${branch} created with ${mergedPullRequests.length} PRs`);
+            this.#log(`Branch ${deployTrainBranch} created with ${mergedPullRequests.length} PRs`);
 
             const openedPullRequest = await this.#openTrainPullRequest({
-                branch,
+                branch: deployTrainBranch,
                 pullRequests: mergedPullRequests,
             });
 
             if (openedPullRequest.hasConflict()) {
-                await this.#recallConflictingTrain(branch);
+                await this.#recallConflictingTrain(deployTrainBranch);
 
                 continue;
             }
@@ -185,18 +191,10 @@ export default class BoardDeployTrain {
 
             this.#log(`PR opened: ${openedPullRequest.getUrl()}`);
 
-            return {
-                branch,
-                pullRequestUrl: openedPullRequest.getUrl(),
-                failedPullRequests,
-            };
+            return;
         }
 
         this.#log(`Giving up, the train conflicted with ${this.#baseBranch} ${this.#maxAttempts} times`);
-
-        return {
-            failedPullRequests: [],
-        };
     }
 
     /**
@@ -238,16 +236,12 @@ export default class BoardDeployTrain {
      * Enables auto merge directly on a PR that has no other PR to share a train with.
      *
      * @param {PullRequest} pullRequest PR to board.
-     * @returns {Promise<{ pullRequestUrl: string }>}
+     * @returns {Promise<void>}
      */
     async #boardAlone(pullRequest) {
+        this.#log(`Boarding #${pullRequest.getNumber()} alone`);
+
         await this.#github.enableAutoMergePullRequest(pullRequest.getNodeId());
-
-        this.#log(`No train needed for #${pullRequest.getNumber()}`);
-
-        return {
-            pullRequestUrl: pullRequest.getUrl(),
-        };
     }
 
     /**
@@ -284,14 +278,17 @@ export default class BoardDeployTrain {
     }
 
     /**
-     * Names a train branch after the base branch and the current time, which makes the name unique among the trains of a base branch.
+     * Names a train branch after the base branch and the numbers of the PRs to board.
      *
+     * @param {PullRequest[]} pullRequests PRs to board.
      * @returns {string}
      */
-    #createBranchName() {
-        const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+    #createBranchName(pullRequests) {
+        const numbers = pullRequests
+            .map(pullRequest => pullRequest.getNumber())
+            .join('-');
 
-        return `${BoardDeployTrain.#branchPrefix}${this.#baseBranch}/${timestamp}`;
+        return `${BoardDeployTrain.#branchPrefix}${this.#baseBranch}/prs-${numbers}`;
     }
 
     /**
@@ -310,15 +307,20 @@ export default class BoardDeployTrain {
             .map(pullRequest => `- #${pullRequest.getNumber()}`)
             .join('\n');
 
-        const pullRequestBody = this.#pullRequestHeader === null
-            ? pullRequestList
-            : `${this.#pullRequestHeader}\n\n${pullRequestList}`;
+        if (this.#pullRequestHeader === null) {
+            return this.#github.openPullRequest({
+                head: branch,
+                baseBranch: this.#baseBranch,
+                pullRequestTitle: this.#pullRequestTitle,
+                pullRequestBody: pullRequestList,
+            });
+        }
 
         return this.#github.openPullRequest({
             head: branch,
             baseBranch: this.#baseBranch,
             pullRequestTitle: this.#pullRequestTitle,
-            pullRequestBody,
+            pullRequestBody: `${this.#pullRequestHeader}\n\n${pullRequestList}`,
         });
     }
 }
