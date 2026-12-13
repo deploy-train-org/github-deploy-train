@@ -18,14 +18,3 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/validate.yml
-
-  main-deploy-train:
-    name: Main Deploy Train
-    needs: main-validate
-    if: failure() && github.event_name == 'pull_request'
-    permissions:
-      contents: write
-      pull-requests: write
-      checks: read
-    uses: ./.github/workflows/main-deploy-train.yml
-    secrets: inherit
