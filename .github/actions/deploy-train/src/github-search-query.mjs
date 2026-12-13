@@ -102,7 +102,11 @@ export default class GitHubSearchQuery {
             return this;
         }
 
-        return this.#with(enabled ? qualifier : `-${qualifier}`);
+        if (enabled) {
+            return this.#with(qualifier);
+        }
+
+        return this.#with(`-${qualifier}`);
     }
 
     /**

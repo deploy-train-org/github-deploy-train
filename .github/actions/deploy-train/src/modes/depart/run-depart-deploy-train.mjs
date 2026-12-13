@@ -24,6 +24,7 @@ export default async function runDepartDeployTrain() {
         pullRequests,
         branch,
         pullRequestUrl,
+        failedPullRequests,
     } = await departDeployTrain.depart();
 
     core.setOutput(
@@ -52,5 +53,9 @@ export default async function runDepartDeployTrain() {
             'pull-request-url',
             pullRequestUrl,
         );
+    }
+
+    if (!pullRequestUrl && failedPullRequests.length > 0) {
+        core.setFailed(`No PR could be merged, ${failedPullRequests.length} failed`);
     }
 }

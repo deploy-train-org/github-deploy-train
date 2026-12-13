@@ -43,7 +43,7 @@ beforeEach(() => {
     github.createMergedBranch.mockImplementation(async ({ pullRequests }) => ({
         mergedPullRequests: pullRequests,
         conflictingPullRequests: [],
-        failedPullRequests: [],
+        failedMerges: [],
     }));
     log = jest.fn();
 });
@@ -59,7 +59,10 @@ it('returns early when no PR is eligible', async () => {
 
     const result = await departDeployTrain.depart();
 
-    expect(result).toEqual({ pullRequests: [] });
+    expect(result).toEqual({
+        pullRequests: [],
+        failedPullRequests: [],
+    });
     expect(log).toHaveBeenCalledWith('No eligible PRs');
     expect(github.createMergedBranch).not.toHaveBeenCalled();
 });
@@ -75,6 +78,7 @@ it('enables auto merge directly for a single PR', async () => {
     expect(result).toEqual({
         pullRequests,
         pullRequestUrl: 'https://example.com/1',
+        failedPullRequests: [],
     });
     expect(github.enableAutoMergePullRequest).toHaveBeenCalledWith('node-1');
     expect(log).toHaveBeenCalledWith('#1 Title 1 (branch-1) https://example.com/1');

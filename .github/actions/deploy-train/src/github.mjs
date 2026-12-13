@@ -134,14 +134,14 @@ export default class GitHub {
 
     /**
      * Creates a branch from the base branch and merges every PR into it that does not conflict.
-     * Deletes the branch when a merge fails for any other reason, and when fewer PRs than the minimum merged into it.
+     * Deletes the branch when fewer PRs than the minimum merged into it.
      *
      * @param {object} options
      * @param {string} options.baseBranch Branch the new branch starts from.
      * @param {string} options.branch Name of the new branch.
      * @param {PullRequest[]} options.pullRequests PRs to merge.
      * @param {number} options.minimumPullRequests Fewest PRs that must merge for the branch to be kept.
-     * @returns {Promise<{ mergedPullRequests: PullRequest[], conflictingPullRequests: PullRequest[], failedPullRequests: PullRequest[] }>} The PRs that merged, the PRs that conflict and the PRs that could not be merged.
+     * @returns {Promise<{ mergedPullRequests: PullRequest[], conflictingPullRequests: PullRequest[], failedMerges: { pullRequest: PullRequest, error: Error }[] }>} The PRs that merged, the PRs that conflict and the PRs that could not be merged with their errors.
      * The branch is kept when PRs conflict or fail, since neither leaves it changed.
      */
     async createMergedBranch({
@@ -161,22 +161,16 @@ export default class GitHub {
             sha: baseRef.object.sha,
         });
 
-        try {
-            const mergeResult = await this.#mergePullRequests({
-                branch,
-                pullRequests,
-            });
+        const mergeResult = await this.#mergePullRequests({
+            branch,
+            pullRequests,
+        });
 
-            if (mergeResult.mergedPullRequests.length < minimumPullRequests) {
-                await this.deleteBranch(branch);
-            }
-
-            return mergeResult;
-        } catch (error) {
+        if (mergeResult.mergedPullRequests.length < minimumPullRequests) {
             await this.deleteBranch(branch);
-
-            throw error;
         }
+
+        return mergeResult;
     }
 
     /**
@@ -532,9 +526,8 @@ export default class GitHub {
      * @param {object} options
      * @param {string} options.branch Branch receiving the merges.
      * @param {PullRequest[]} options.pullRequests PRs to merge.
-     * @returns {Promise<{ mergedPullRequests: PullRequest[], conflictingPullRequests: PullRequest[], failedPullRequests: PullRequest[] }>} The PRs that merged, the PRs that conflict and the PRs that could not be merged.
+     * @returns {Promise<{ mergedPullRequests: PullRequest[], conflictingPullRequests: PullRequest[], failedMerges: { pullRequest: PullRequest, error: Error }[] }>} The PRs that merged, the PRs that conflict and the PRs that could not be merged with their errors.
      * A conflict or a failure leaves the branch untouched, so the next PRs are still merged and each one only meets the PRs that merged before it.
-     * @throws {Error} The error of the first PR when none of the PRs could be merged, which points to GitHub being unavailable and not to a bad PR.
      */
     async #mergePullRequests({
         branch,
@@ -554,20 +547,25 @@ export default class GitHub {
             });
         }
 
-        const failedResults = mergeResults.filter(({ failed }) => failed);
-
-        if (failedResults.length > 0 && failedResults.length === pullRequests.length) {
-            throw failedResults[0].error;
-        }
-
         return {
             mergedPullRequests: mergeResults
-                .filter(({ conflicts, failed }) => !conflicts && !failed)
+                .filter(({
+                    conflicts,
+                    failed,
+                }) => !conflicts && !failed)
                 .map(({ pullRequest }) => pullRequest),
             conflictingPullRequests: mergeResults
                 .filter(({ conflicts }) => conflicts)
                 .map(({ pullRequest }) => pullRequest),
-            failedPullRequests: failedResults.map(({ pullRequest }) => pullRequest),
+            failedMerges: mergeResults
+                .filter(({ failed }) => failed)
+                .map(({
+                    pullRequest,
+                    error,
+                }) => ({
+                    pullRequest,
+                    error,
+                })),
         };
     }
 
@@ -585,21 +583,35 @@ export default class GitHub {
         pullRequest,
     }) {
         try {
-            await this.#attempt(() => this.#octokit.rest.repos.merge({
-                owner: this.#owner,
-                repo: this.#repo,
-                base: branch,
-                head: pullRequest.getSha(),
-                commit_message: `Merge #${pullRequest.getNumber()} ${pullRequest.getTitle()}`,
-            }));
+            await this.#attempt(() => {
+                return this.#octokit.rest.repos.merge({
+                    owner: this.#owner,
+                    repo: this.#repo,
+                    base: branch,
+                    head: pullRequest.getSha(),
+                    commit_message: `Merge #${pullRequest.getNumber()} ${pullRequest.getTitle()}`,
+                });
+            });
 
-            return { conflicts: false, failed: false, error: null };
+            return {
+                conflicts: false,
+                failed: false,
+                error: null,
+            };
         } catch (error) {
             if (error.status === 409) {
-                return { conflicts: true, failed: false, error: null };
+                return {
+                    conflicts: true,
+                    failed: false,
+                    error: null,
+                };
             }
 
-            return { conflicts: false, failed: true, error };
+            return {
+                conflicts: false,
+                failed: true,
+                error,
+            };
         }
     }
 
@@ -612,7 +624,7 @@ export default class GitHub {
      * @returns {Promise<T>} What the call returns.
      * @throws {Error} The error of the last try, or the first error that cannot pass.
      */
-    async #attempt(callback) {
+    async #attempt (callback) {
         for (let attemptNumber = 1; attemptNumber < this.#retryMaxAttempts; attemptNumber++) {
             try {
                 return await callback();
